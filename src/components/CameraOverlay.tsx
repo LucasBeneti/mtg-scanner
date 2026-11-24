@@ -1,109 +1,65 @@
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { collectorBoxRect } from '../services/shotGeometry';
+import type { Rect } from '../types/geometry';
 
-export const OVERLAY_RATIOS = {
-  /** Largura da moldura como fração da largura da tela */
-  cardWidthFraction: 0.78,
-  /** Proporção padrão de uma carta de Magic (88mm x 63mm) */
-  cardAspectRatio: 88 / 63,
-  /** Limite máximo da altura da carta em relação à tela */
-  maxCardHeightFraction: 0.64,
-};
-
-export interface CropRect {
-  originX: number;
-  originY: number;
-  width: number;
-  height: number;
+interface CameraOverlayProps {
+  /** Moldura calculada com `cardFrameRect` (coordenadas da view). */
+  frame: Rect | null;
 }
 
 /**
- * Calcula o retângulo de corte (em pixels da foto em pé/portrait) correspondente
- * à sub-caixa amarela onde fica o código SET • NÚMERO no canto inferior esquerdo da carta.
+ * Overlay do scanner: desenha a moldura da carta e a sub-caixa do rodapé. A
+ * moldura vem pronta do scanner para o guia e o ponto de foco usarem o mesmo
+ * retângulo.
  */
-export function computeCollectorCropRect(
-  rawPhotoWidth: number,
-  rawPhotoHeight: number
-): CropRect {
-  // Como o app roda fixo em portrait, garantimos largura <= altura mesmo quando o sensor reporta landscape
-  const photoWidth = Math.min(rawPhotoWidth, rawPhotoHeight);
-  const photoHeight = Math.max(rawPhotoWidth, rawPhotoHeight);
+export function CameraOverlay({ frame }: CameraOverlayProps) {
+  if (!frame) {
+    return null;
+  }
 
-  const cardWidthPx = photoWidth * OVERLAY_RATIOS.cardWidthFraction;
-  const cardHeightPx = Math.min(
-    photoHeight * OVERLAY_RATIOS.maxCardHeightFraction,
-    cardWidthPx * OVERLAY_RATIOS.cardAspectRatio
-  );
-
-  const cardLeftPx = (photoWidth - cardWidthPx) / 2;
-  const cardTopPx = (photoHeight - cardHeightPx) / 2;
-
-  // Recorta o canto inferior esquerdo da moldura com margem de segurança para compensar leve inclinação da mão
-  const originX = Math.max(0, Math.floor(cardLeftPx));
-  const originY = Math.max(0, Math.floor(cardTopPx + cardHeightPx * 0.78));
-  const width = Math.min(photoWidth - originX, Math.ceil(cardWidthPx * 0.65));
-  const height = Math.min(photoHeight - originY, Math.ceil(cardHeightPx * 0.22));
-
-  return { originX, originY, width, height };
-}
-
-interface CameraOverlayProps {
-  isPaused?: boolean;
-  candidateBadgeText?: string | null;
-  isConfirmed?: boolean;
-}
-
-export function CameraOverlay({
-  isPaused = false,
-  candidateBadgeText,
-  isConfirmed = false,
-}: CameraOverlayProps) {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-
-  const cardWidth = Math.round(screenWidth * OVERLAY_RATIOS.cardWidthFraction);
-  const cardHeight = Math.round(
-    Math.min(
-      screenHeight * OVERLAY_RATIOS.maxCardHeightFraction,
-      cardWidth * OVERLAY_RATIOS.cardAspectRatio
-    )
-  );
+  const box = collectorBoxRect(frame);
 
   return (
-    <View style={styles.overlayContainer} pointerEvents="none">
-      <View style={styles.topHintContainer}>
-        <Text style={styles.topHintTitle}>Encaixe a carta na moldura</Text>
-        <Text style={styles.topHintSubtitle}>
-          {isPaused
-            ? 'Captura pausada'
-            : 'Alinhe o canto inferior esquerdo na caixa destacada'}
-        </Text>
+    <View style={styles.overlayContainer} pointerEvents='none'>
+      <View
+        style={[styles.topHintWrapper, { top: Math.max(8, frame.y - 64) }]}
+      >
+        <View style={styles.topHintContainer}>
+          <Text style={styles.topHintTitle}>Encaixe a carta na moldura</Text>
+          <Text style={styles.topHintSubtitle}>
+            Preencha a caixa amarela com o código
+          </Text>
+        </View>
       </View>
 
-      {/* Moldura da carta */}
-      <View style={[styles.cardFrame, { width: cardWidth, height: cardHeight }]}>
+      <View
+        style={[
+          styles.cardFrame,
+          {
+            left: frame.x,
+            top: frame.y,
+            width: frame.width,
+            height: frame.height,
+          },
+        ]}
+      >
         <View style={[styles.corner, styles.cornerTL]} />
         <View style={[styles.corner, styles.cornerTR]} />
         <View style={[styles.corner, styles.cornerBL]} />
         <View style={[styles.corner, styles.cornerBR]} />
 
-        {/* Sub-caixa demarcando onde fica o SET • NÚMERO */}
         <View
           style={[
             styles.collectorBox,
-            isConfirmed && styles.collectorBoxConfirmed,
+            {
+              left: box.x - frame.x,
+              top: box.y - frame.y,
+              width: box.width,
+              height: box.height,
+            },
           ]}
-        >
-          <View
-            style={[
-              styles.collectorBadge,
-              isConfirmed && styles.collectorBadgeConfirmed,
-            ]}
-          >
-            <Text style={styles.collectorBadgeText}>
-              {candidateBadgeText ?? 'SET • Nº (ex: FDN • 0125)'}
-            </Text>
-          </View>
-        </View>
+        />
       </View>
     </View>
   );
@@ -112,11 +68,14 @@ export function CameraOverlay({
 const styles = StyleSheet.create({
   overlayContainer: {
     ...StyleSheet.absoluteFill,
+  },
+  topHintWrapper: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   topHintContainer: {
-    marginBottom: 16,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
@@ -134,11 +93,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cardFrame: {
+    position: 'absolute',
     borderWidth: 2,
     borderColor: 'rgba(255, 255, 255, 0.45)',
     borderRadius: 16,
-    position: 'relative',
-    justifyContent: 'flex-end',
   },
   corner: {
     position: 'absolute',
@@ -177,34 +135,9 @@ const styles = StyleSheet.create({
   },
   collectorBox: {
     position: 'absolute',
-    left: '3%',
-    bottom: '2.5%',
-    width: '56%',
-    height: '13%',
     borderWidth: 2,
     borderColor: '#FACC15',
     backgroundColor: 'rgba(250, 204, 21, 0.14)',
     borderRadius: 8,
-  },
-  collectorBoxConfirmed: {
-    borderColor: '#4ADE80',
-    backgroundColor: 'rgba(74, 222, 128, 0.18)',
-  },
-  collectorBadge: {
-    position: 'absolute',
-    top: -22,
-    left: 0,
-    backgroundColor: '#FACC15',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  collectorBadgeConfirmed: {
-    backgroundColor: '#4ADE80',
-  },
-  collectorBadgeText: {
-    color: '#0F172A',
-    fontSize: 10,
-    fontWeight: '800',
   },
 });

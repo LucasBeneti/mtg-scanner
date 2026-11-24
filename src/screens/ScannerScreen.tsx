@@ -1,7 +1,3 @@
-import TextRecognition, {
-  TextRecognitionScript,
-} from '@react-native-ml-kit/text-recognition';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,18 +8,19 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
+  CommonResolutions,
   useCameraPermission,
   usePhotoOutput,
+  type CameraRef,
 } from 'react-native-vision-camera';
-import {
-  CameraOverlay,
-  computeCollectorCropRect,
-} from '../components/CameraOverlay';
+import { CameraOverlay } from '../components/CameraOverlay';
 import {
   CardResultSheet,
   getCardPeekHeight,
@@ -31,8 +28,28 @@ import {
 import { ManualFallbackModal } from '../components/ManualFallbackModal';
 import { useScannerAnalytics } from '../hooks/useScannerAnalytics';
 import { track } from '../services/analytics';
-import { makeCacheKey } from '../services/cardCache';
-import { parseCollectorOcrText } from '../services/collectorParser';
+import { normalizeCollectorNumber } from '../services/collectorParser';
+import {
+  rankCandidates,
+  type RankedCandidate,
+} from '../services/candidateRanking';
+import { measureBlurFromFile } from '../services/imageOps';
+import type { LadderRejectReason } from '../services/ocrLadder';
+import { BLUR_RETAKE_BELOW } from '../services/ocrPreprocess';
+import {
+  deleteFileQuietly,
+  readCollectorFromPhoto,
+  type AttemptRecord,
+  type ShotReadResult,
+} from '../services/ocrPipeline';
+import {
+  listCorpusEntries,
+  replayCorpus,
+  saveCorpusEntry,
+  type ReplaySummary,
+} from '../services/scanCorpus';
+import { setCodeIndex } from '../services/setCodes';
+import { cardFrameRect, collectorBoxRect } from '../services/shotGeometry';
 import {
   addCardToList,
   getListById,
@@ -42,22 +59,19 @@ import {
 } from '../services/listsRepository';
 import {
   fetchCardBySetAndNumber,
+  fetchFirstExistingCandidate,
+  type CardCandidateRef,
   type FetchCardResult,
   ScryfallError,
 } from '../services/scryfall';
+import type { Rect } from '../types/geometry';
 import type { ParsedCollectorInfo } from '../types/card';
 import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
 
-/** Intervalo entre capturas automáticas para o OCR (em ms) */
-const SCAN_INTERVAL_MS = 250;
-/** Leituras consecutivas iguais exigidas para confirmar a carta */
-const REQUIRED_CONFIRMATIONS = 2;
-/** Tentativas seguidas sem leitura antes de exibir o aviso de fallback manual */
-const EMPTY_SCANS_BEFORE_HINT = 7;
-/** Tempo mínimo antes de tentar de novo um código que acabou de falhar */
-const FAILED_LOOKUP_COOLDOWN_MS = 10_000;
+/** Tempo máximo esperando o foco assentar antes de capturar mesmo assim */
+const FOCUS_TIMEOUT_MS = 2_500;
 
 function getLookupErrorKind(
   error: unknown,
@@ -77,16 +91,80 @@ function getLookupErrorKind(
   return 'http_error';
 }
 
-interface OcrDebugSnapshot {
+type ShotState = 'idle' | 'focusing' | 'capturing' | 'reading';
+
+interface CapturedPhoto {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+/** Motivos de falha que o app reporta (parser + validação de sigla). */
+type ShotFailureReason = LadderRejectReason | 'unknown_set';
+
+interface ShotDebugSnapshot {
+  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
+  photoUri: string;
   croppedUri: string;
   rawText: string;
-  blockCount: number;
-  durationMs: number;
-  scanNumber: number;
+  photoWidth: number;
+  photoHeight: number;
+  decodedWidth: number;
+  decodedHeight: number;
+  cropRect: Rect | null;
+  focusMs: number;
+  captureMs: number;
+  ocrMs: number;
+  totalMs: number;
+  attempts: AttemptRecord[];
   parsedCandidate: ParsedCollectorInfo | null;
-  confirmationCount: number;
+  rejectReason: ShotFailureReason | null;
+  /** Regra do parser que aceitou a leitura. */
+  parsedBy: string | null;
+  blurScore: number | null;
+  recaptured: boolean;
   errorMessage?: string;
 }
+
+const SHOT_REJECT_LABELS: Record<ShotFailureReason, string> = {
+  no_anchor: 'não achei o rodapé na foto',
+  no_number: 'achei a edição, mas não o número',
+  unsupported_number: 'número no formato PLST (fora do escopo)',
+  disagreement: 'duas leituras diferentes do rodapé',
+  unconfirmed: 'leitura não confirmada',
+  unknown_set: 'sigla de edição desconhecida',
+};
+
+const SHOT_REJECT_HINTS: Record<ShotFailureReason, string> = {
+  no_anchor: 'Aproxime a câmera, evite reflexo e mantenha a carta reta.',
+  no_number: 'Encaixe o código inteiro na caixa amarela.',
+  unsupported_number: 'Esta carta usa o formato antigo PLST. Digite o código.',
+  disagreement: 'Segure firme e tente de novo com a carta alinhada.',
+  unconfirmed: 'Segure firme e tente de novo com a carta alinhada.',
+  unknown_set: 'Confira a sigla da edição e digite o código.',
+};
+
+/**
+ * Envolve uma promise com timeout: o foco nunca pode deixar o botão preso.
+ * A promise original continua rodando, mas seu resultado é ignorado.
+ */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 
 interface ExistingItemsState {
   listId: number;
@@ -100,6 +178,63 @@ interface AddedToastState {
   listName: string;
 }
 
+const DEBUG_PHOTO_BOX = { width: 132, height: 132 } as const;
+
+/**
+ * Foto com os retângulos de todas as variantes desenhados por cima.
+ *
+ * É a verificação visual da premissa de geometria (preview 4:3 → foto): se a
+ * caixa do rodapé não cair sobre as letras, o mapeamento está errado naquele
+ * aparelho.
+ */
+function DebugPhotoOverlay({ snapshot }: { snapshot: ShotDebugSnapshot }) {
+  const { decodedWidth, decodedHeight } = snapshot;
+
+  if (!decodedWidth || !decodedHeight || !snapshot.photoUri) {
+    return null;
+  }
+
+  const scale = Math.min(
+    DEBUG_PHOTO_BOX.width / decodedWidth,
+    DEBUG_PHOTO_BOX.height / decodedHeight,
+  );
+  const drawWidth = decodedWidth * scale;
+  const drawHeight = decodedHeight * scale;
+  const offsetX = (DEBUG_PHOTO_BOX.width - drawWidth) / 2;
+  const offsetY = (DEBUG_PHOTO_BOX.height - drawHeight) / 2;
+
+  return (
+    <View style={styles.debugPhotoBox}>
+      <Image
+        source={{ uri: snapshot.photoUri }}
+        style={{
+          position: 'absolute',
+          left: offsetX,
+          top: offsetY,
+          width: drawWidth,
+          height: drawHeight,
+        }}
+        resizeMode='stretch'
+      />
+      {snapshot.attempts.map((attempt) => (
+        <View
+          key={attempt.variantId}
+          style={[
+            styles.debugCropRect,
+            attempt.variantId === 'base' && styles.debugCropRectBase,
+            {
+              left: offsetX + attempt.rect.x * scale,
+              top: offsetY + attempt.rect.y * scale,
+              width: Math.max(2, attempt.rect.width * scale),
+              height: Math.max(2, attempt.rect.height * scale),
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 interface ScannerScreenProps {
   activeListId?: number | null;
 }
@@ -109,24 +244,34 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const { hasPermission, canRequestPermission, requestPermission } =
     useCameraPermission();
 
-  const photoOutput = usePhotoOutput({
-    quality: 0.85,
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const cardFrame = cardFrameRect({
+    width: windowWidth,
+    height: windowHeight,
   });
+
+  const photoOutput = usePhotoOutput({
+    // Foto única: vale usar a resolução cheia e priorizar qualidade.
+    targetResolution: CommonResolutions.UHD_4_3,
+    quality: 1,
+    qualityPrioritization: 'quality',
+  });
+
+  const cameraRef = useRef<CameraRef>(null);
 
   const [isCameraConfigured, setIsCameraConfigured] = useState(false);
   const [isCameraStarted, setIsCameraStarted] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [hasToggledTorch, setHasToggledTorch] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(false);
 
-  const [debugSnapshot, setDebugSnapshot] = useState<OcrDebugSnapshot | null>(
-    null,
-  );
+  const [shotState, setShotState] = useState<ShotState>('idle');
+  const [shotError, setShotError] = useState<string | null>(null);
+  const [debugSnapshot, setDebugSnapshot] =
+    useState<ShotDebugSnapshot | null>(null);
   const [confirmedCardInfo, setConfirmedCardInfo] =
     useState<ParsedCollectorInfo | null>(null);
-  const [emptyScanCount, setEmptyScanCount] = useState(0);
 
   const [isFetchingScryfall, setIsFetchingScryfall] = useState(false);
   const [lastReadResult, setLastReadResult] = useState<FetchCardResult | null>(
@@ -134,6 +279,11 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   );
   const [scryfallError, setScryfallError] = useState<string | null>(null);
   const [manualModalVisible, setManualModalVisible] = useState(false);
+  const [manualPrefill, setManualPrefill] = useState<string | null>(null);
+  const [corpusCount, setCorpusCount] = useState(0);
+  const [corpusTruth, setCorpusTruth] = useState('');
+  const [replaySummary, setReplaySummary] = useState<ReplaySummary | null>(null);
+  const [corpusBusy, setCorpusBusy] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [activeList, setActiveList] = useState<CardList | null>(null);
   const [listModeError, setListModeError] = useState<string | null>(null);
@@ -141,6 +291,10 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     null,
   );
   const [addedToast, setAddedToast] = useState<AddedToastState | null>(null);
+
+  const lastCropUriRef = useRef<string | null>(null);
+  const lastPhotoUriRef = useRef<string | null>(null);
+  const shotInFlightRef = useRef(false);
 
   const {
     recordScanAttempt,
@@ -157,13 +311,53 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     listId: activeListId,
   });
 
-  const isProcessingFrameRef = useRef(false);
-  const scanCountRef = useRef(0);
-  const lastCandidateKeyRef = useRef<string | null>(null);
-  const streakCountRef = useRef(0);
-  const lastReadKeyRef = useRef<string | null>(null);
-  const failedKeyRef = useRef<string | null>(null);
-  const failedAtRef = useRef(0);
+  // Remove o recorte anterior só depois que o novo já está na tela, para não
+  // quebrar a miniatura do painel de debug.
+  useEffect(() => {
+    const currentUri = debugSnapshot?.croppedUri;
+    if (!currentUri) {
+      return;
+    }
+
+    const previousUri = lastCropUriRef.current;
+    lastCropUriRef.current = currentUri;
+
+    if (previousUri && previousUri !== currentUri) {
+      deleteFileQuietly(previousUri);
+    }
+  }, [debugSnapshot?.croppedUri]);
+
+  // A foto fica no cache para o overlay do painel e o corpus; a anterior é
+  // descartada assim que a nova entra na tela.
+  useEffect(() => {
+    const currentUri = debugSnapshot?.photoUri;
+    if (!currentUri) {
+      return;
+    }
+
+    const previousUri = lastPhotoUriRef.current;
+    lastPhotoUriRef.current = currentUri;
+
+    if (previousUri && previousUri !== currentUri) {
+      deleteFileQuietly(previousUri);
+    }
+  }, [debugSnapshot?.photoUri]);
+
+  const refreshCorpusCount = useCallback(async () => {
+    if (!__DEV__) {
+      return;
+    }
+
+    try {
+      setCorpusCount((await listCorpusEntries()).length);
+    } catch {
+      // Corpus é ferramenta de desenvolvimento: falha não pode atrapalhar.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCorpusCount();
+  }, [refreshCorpusCount]);
 
   useEffect(() => {
     if (!hasPermission && canRequestPermission) {
@@ -275,39 +469,64 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   }, [addedToast]);
 
   const lookupCardInScryfall = useCallback(
-    async (parsed: ParsedCollectorInfo, source: 'auto' | 'manual') => {
-      const key = makeCacheKey(parsed.setCode, parsed.collectorNumber);
+    async (
+      parsed: ParsedCollectorInfo,
+      source: 'auto' | 'manual',
+      ranked: RankedCandidate[] = [],
+    ) => {
       const startedAt = Date.now();
 
       setAddedToast(null);
       setIsFetchingScryfall(true);
       setScryfallError(null);
 
+      const candidates: CardCandidateRef[] =
+        ranked.length > 0
+          ? ranked.map(({ setCode, collectorNumber }) => ({
+              setCode,
+              collectorNumber,
+            }))
+          : [{ setCode: parsed.setCode, collectorNumber: parsed.collectorNumber }];
+
+      let candidateRank: number | null = null;
+
       try {
-        const result = await fetchCardBySetAndNumber(
-          parsed.setCode,
-          parsed.collectorNumber,
-        );
+        // No fluxo automático todas as hipóteses vão em uma única requisição:
+        // uma letra errada no rodapé deixa de virar "carta não encontrada".
+        const hit =
+          source === 'auto'
+            ? await fetchFirstExistingCandidate(candidates)
+            : null;
+
+        const result =
+          hit ??
+          (await fetchCardBySetAndNumber(
+            parsed.setCode,
+            parsed.collectorNumber,
+          ));
         const card = result.card;
+        candidateRank = hit ? hit.candidateIndex + 1 : null;
 
         setLastReadResult(result);
         setSheetExpanded(true);
-        setEmptyScanCount(0);
-        lastReadKeyRef.current = key;
-        failedKeyRef.current = null;
-        failedAtRef.current = 0;
+        setManualPrefill(null);
 
         recordLookupSucceeded();
         track('scan lookup succeeded', {
           source,
           from_cache: result.fromCache,
           latency_ms: Date.now() - startedAt,
-          set_code: parsed.setCode,
-          collector_number: parsed.collectorNumber,
+          set_code: card.set,
+          collector_number: card.collector_number,
           has_usd_price: Boolean(
             card.prices.usd || card.prices.usd_foil || card.prices.usd_etched,
           ),
           finish_count: getAvailableFinishes(card).length,
+          candidate_rank: candidateRank,
+          candidates_tried: candidates.length,
+          set_repaired: hit
+            ? hit.candidate.setCode !== parsed.setCode
+            : false,
         });
         track('card sheet expanded', {
           source,
@@ -325,6 +544,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           latency_ms: Date.now() - startedAt,
           set_code: parsed.setCode,
           collector_number: parsed.collectorNumber,
+          candidate_rank: candidateRank,
         });
 
         if (err instanceof ScryfallError) {
@@ -334,8 +554,15 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             'Falha de conexão ao consultar a Scryfall. Verifique a internet.',
           );
         }
-        failedKeyRef.current = key;
-        failedAtRef.current = Date.now();
+
+        // Deixa o código lido pré-preenchido: corrigir uma letra é muito mais
+        // rápido do que digitar os dois tokens de novo.
+        const top = candidates[0];
+        setManualPrefill(
+          top
+            ? `${top.setCode.toUpperCase()} ${top.collectorNumber}`
+            : `${parsed.setCode.toUpperCase()} ${parsed.collectorNumber}`,
+        );
       } finally {
         setIsFetchingScryfall(false);
       }
@@ -413,8 +640,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       });
 
       setSheetExpanded(false);
-      lastCandidateKeyRef.current = null;
-      streakCountRef.current = 0;
       setAddedToast({
         message:
           quantity === 1
@@ -438,140 +663,246 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     });
   };
 
-  const isLoopBlocked =
-    !isScreenFocused ||
-    isPaused ||
-    isFetchingScryfall ||
-    sheetExpanded ||
-    manualModalVisible;
+  const canShoot =
+    isScreenFocused &&
+    isCameraConfigured &&
+    isCameraStarted &&
+    !isFetchingScryfall &&
+    !sheetExpanded &&
+    !manualModalVisible;
 
-  const captureAndRecognizeOnce = useCallback(async () => {
-    if (isProcessingFrameRef.current || !isCameraConfigured || isLoopBlocked) {
+  const readCardOnce = useCallback(async () => {
+    if (shotInFlightRef.current || !canShoot) {
       return;
     }
 
-    isProcessingFrameRef.current = true;
-    const startTime = Date.now();
+    shotInFlightRef.current = true;
+    setShotError(null);
+    setScryfallError(null);
+    setShotState('focusing');
+    const startedAt = Date.now();
+    const keepPhoto = __DEV__ && showDebugPanel;
+    let focusMs = 0;
+    let captureMs = 0;
+    let blurScore: number | null = null;
+    let recaptured = false;
+    let currentPhoto: CapturedPhoto | null = null;
+    let readResult: ShotReadResult | null = null;
 
-    try {
-      // 1. Captura foto silenciosa em arquivo temporário
-      const photoFile = await photoOutput.capturePhotoToFile(
-        {
-          enableShutterSound: false,
-          flashMode: 'off',
-        },
+    /** Captura uma foto e normaliza o URI. */
+    const capturePhoto = async (): Promise<CapturedPhoto> => {
+      setShotState('capturing');
+      const captureStartedAt = Date.now();
+      const photo = await photoOutput.capturePhotoToFile(
+        { enableShutterSound: false, flashMode: 'off' },
         {},
       );
+      captureMs += Date.now() - captureStartedAt;
 
-      const sourceUri = photoFile.filePath.startsWith('file://')
-        ? photoFile.filePath
-        : `file://${photoFile.filePath}`;
+      return {
+        uri: photo.filePath.startsWith('file://')
+          ? photo.filePath
+          : `file://${photo.filePath}`,
+        width: photo.width,
+        height: photo.height,
+      };
+    };
 
-      // 2. Recorta apenas a sub-caixa do canto inferior esquerdo da moldura
-      const cropRect = computeCollectorCropRect(
-        photoFile.width,
-        photoFile.height,
-      );
-      const manipulatorContext = ImageManipulator.manipulate(sourceUri);
-      manipulatorContext.crop(cropRect);
-      const renderedImage = await manipulatorContext.renderAsync();
-      const croppedResult = await renderedImage.saveAsync({
-        format: SaveFormat.JPEG,
-        compress: 0.9,
+    /** Roda a escada de recortes na foto atual. */
+    const readPhoto = (photo: CapturedPhoto): Promise<ShotReadResult> => {
+      setShotState('reading');
+
+      return readCollectorFromPhoto({
+        photoUri: photo.uri,
+        photoSize: { width: photo.width, height: photo.height },
+        viewport: { width: windowWidth, height: windowHeight },
       });
+    };
 
-      // 3. Executa o OCR on-device (Google ML Kit Latin) apenas no recorte
-      const ocrResult = await TextRecognition.recognize(
-        croppedResult.uri,
-        TextRecognitionScript.LATIN,
-      );
+    try {
+      // 1. Foca no rodapé e espera o foco assentar (com timeout de segurança).
+      const frame = cardFrameRect({ width: windowWidth, height: windowHeight });
+      const box = collectorBoxRect(frame);
+      const focusStartedAt = Date.now();
 
-      // 4. Extrai { setCode, collectorNumber } e aplica buffer de confirmação em 2 leituras
-      const parsed = parseCollectorOcrText(ocrResult.text);
-      recordScanAttempt(parsed);
-      let currentStreak = 0;
+      await withTimeout(
+        cameraRef.current?.focusTo(
+          { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+          {
+            responsiveness: 'snappy',
+            adaptiveness: 'locked',
+            autoResetAfter: null,
+          },
+        ) ?? Promise.resolve(),
+        FOCUS_TIMEOUT_MS,
+      ).catch(() => undefined);
 
-      if (parsed) {
-        const candidateKey = `${parsed.setCode}:${parsed.collectorNumber}`;
-        if (lastCandidateKeyRef.current === candidateKey) {
-          currentStreak = streakCountRef.current + 1;
-        } else {
-          lastCandidateKeyRef.current = candidateKey;
-          currentStreak = 1;
+      focusMs = Date.now() - focusStartedAt;
+
+      // 2. Uma foto: todos os recortes derivam dela.
+      currentPhoto = await capturePhoto();
+      readResult = await readPhoto(currentPhoto);
+
+      // 3. Foto tremida tem recorte ilegível: uma recaptura automática custa
+      //    menos do que pedir ao usuário para apertar de novo num frame ruim.
+      if (!readResult.info && readResult.croppedUri) {
+        blurScore = await measureBlurFromFile(readResult.croppedUri);
+
+        if (blurScore !== null && blurScore < BLUR_RETAKE_BELOW) {
+          recaptured = true;
+          deleteFileQuietly(readResult.croppedUri);
+          deleteFileQuietly(currentPhoto.uri);
+          currentPhoto = await capturePhoto();
+          readResult = await readPhoto(currentPhoto);
         }
-        streakCountRef.current = currentStreak;
-        setEmptyScanCount(0);
-
-        if (currentStreak >= REQUIRED_CONFIRMATIONS) {
-          setConfirmedCardInfo(parsed);
-          recordCodeDetected(parsed, currentStreak, torchOn);
-          lastCandidateKeyRef.current = null;
-          streakCountRef.current = 0;
-
-          const key = makeCacheKey(parsed.setCode, parsed.collectorNumber);
-          const isSameAsLastRead = key === lastReadKeyRef.current;
-          const isInFailedCooldown =
-            key === failedKeyRef.current &&
-            Date.now() - failedAtRef.current < FAILED_LOOKUP_COOLDOWN_MS;
-
-          if (!isSameAsLastRead && !isInFailedCooldown) {
-            void lookupCardInScryfall(parsed, 'auto');
-          }
-        }
-      } else {
-        lastCandidateKeyRef.current = null;
-        streakCountRef.current = 0;
-        setEmptyScanCount((prev) => prev + 1);
       }
 
-      scanCountRef.current += 1;
-      setDebugSnapshot({
-        croppedUri: croppedResult.uri,
-        rawText: ocrResult.text.trim(),
-        blockCount: ocrResult.blocks.length,
-        durationMs: Date.now() - startTime,
-        scanNumber: scanCountRef.current,
-        parsedCandidate: parsed,
-        confirmationCount: currentStreak,
+      const parsed = readResult.info;
+      let failureReason: ShotFailureReason | null = readResult.rejectReason;
+
+      // A sigla precisa existir na Scryfall: assim "o OCR leu lixo" não vira
+      // uma requisição e não vira "carta não encontrada".
+      if (parsed && !failureReason && !setCodeIndex.repair(parsed.setCode)) {
+        failureReason = 'unknown_set';
+      }
+
+      // O resultado aceito vai **primeiro**: o consenso entre recortes pode
+      // discordar da ordem de score do parser, e a consulta à Scryfall devolve
+      // a primeira hipótese que existir.
+      const ranked: RankedCandidate[] =
+        parsed && !failureReason
+          ? rankCandidates(
+              [
+                {
+                  setCode: parsed.setCode,
+                  collectorNumber: parsed.collectorNumber,
+                  rule: readResult.rule,
+                },
+                ...readResult.candidates.map((candidate) => ({
+                  setCode: candidate.setCode,
+                  collectorNumber: normalizeCollectorNumber(candidate.number),
+                  rule: candidate.rule,
+                })),
+              ],
+              (raw) => setCodeIndex.repair(raw),
+            )
+          : [];
+
+      const accepted = parsed && !failureReason ? parsed : null;
+      const totalMs = Date.now() - startedAt;
+
+      recordScanAttempt(accepted);
+
+      track('scan shot', {
+        result: accepted ? 'parsed' : 'rejected',
+        reject_reason: accepted ? null : failureReason,
+        focus_ms: focusMs,
+        capture_ms: captureMs,
+        ocr_ms: readResult.ocrMs,
+        total_ms: totalMs,
+        rungs: readResult.attempts.length,
+        parsed_by: readResult.rule,
+        blur_score: blurScore,
+        recaptured,
       });
+
+      setDebugSnapshot({
+        photoUri: keepPhoto ? currentPhoto.uri : '',
+        croppedUri: readResult.croppedUri,
+        rawText: readResult.rawText,
+        photoWidth: readResult.photoWidth,
+        photoHeight: readResult.photoHeight,
+        decodedWidth: readResult.decodedWidth,
+        decodedHeight: readResult.decodedHeight,
+        cropRect: readResult.cropRect,
+        focusMs,
+        captureMs,
+        ocrMs: readResult.ocrMs,
+        totalMs,
+        attempts: readResult.attempts,
+        parsedCandidate: parsed,
+        rejectReason: accepted ? null : failureReason,
+        parsedBy: readResult.rule,
+        blurScore,
+        recaptured,
+      });
+
+      if (!accepted) {
+        const reason = failureReason ?? 'no_anchor';
+
+        setShotError(`Não consegui ler o código. ${SHOT_REJECT_HINTS[reason]}`);
+
+        if (parsed) {
+          setManualPrefill(
+            `${parsed.setCode.toUpperCase()} ${parsed.collectorNumber}`,
+          );
+        }
+
+        return;
+      }
+
+      setShotError(null);
+      setConfirmedCardInfo(accepted);
+      recordCodeDetected(
+        accepted,
+        {
+          rungsUsed: readResult.attempts.length,
+          parsedBy: readResult.rule ?? 'strict',
+          setRepaired: ranked[0]?.setRepaired ?? false,
+        },
+        torchOn,
+      );
+      void lookupCardInScryfall(accepted, 'auto', ranked);
     } catch (err) {
-      scanCountRef.current += 1;
+      const totalMs = Date.now() - startedAt;
+
       recordScanAttempt(null);
       recordOcrError();
-      setDebugSnapshot((prev) => ({
-        croppedUri: prev?.croppedUri ?? '',
-        rawText: prev?.rawText ?? '',
-        blockCount: 0,
-        durationMs: Date.now() - startTime,
-        scanNumber: scanCountRef.current,
-        parsedCandidate: null,
-        confirmationCount: 0,
-        errorMessage:
-          err instanceof Error
-            ? err.message
-            : 'Erro ao capturar/processar frame',
-      }));
+      track('scan shot', {
+        result: 'error',
+        reject_reason: null,
+        focus_ms: focusMs,
+        capture_ms: captureMs,
+        ocr_ms: 0,
+        total_ms: totalMs,
+        rungs: 0,
+        parsed_by: null,
+        blur_score: blurScore,
+        recaptured,
+      });
+
+      setShotError('Falha ao capturar a foto. Tente de novo.');
+      setDebugSnapshot((prev) =>
+        prev
+          ? {
+              ...prev,
+              errorMessage:
+                err instanceof Error ? err.message : 'Erro ao capturar a foto',
+            }
+          : null,
+      );
     } finally {
-      isProcessingFrameRef.current = false;
+      // A foto só sobrevive em desenvolvimento com o painel aberto: é dela que
+      // saem o overlay de recorte e a captura para o corpus.
+      if (!keepPhoto && currentPhoto) {
+        deleteFileQuietly(currentPhoto.uri);
+      }
+
+      shotInFlightRef.current = false;
+      setShotState('idle');
     }
   }, [
-    isCameraConfigured,
-    isLoopBlocked,
-    photoOutput,
+    canShoot,
     lookupCardInScryfall,
+    photoOutput,
     recordCodeDetected,
     recordOcrError,
     recordScanAttempt,
+    showDebugPanel,
     torchOn,
+    windowHeight,
+    windowWidth,
   ]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      void captureAndRecognizeOnce();
-    }, SCAN_INTERVAL_MS);
-
-    return () => clearInterval(timer);
-  }, [captureAndRecognizeOnce]);
 
   useEffect(() => {
     if (!sheetExpanded) return;
@@ -625,14 +956,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   }
 
   const activeCandidate = debugSnapshot?.parsedCandidate;
-  const candidateBadgeText = activeCandidate
-    ? `${activeCandidate.setCode.toUpperCase()} #${activeCandidate.collectorNumber} (${Math.min(
-        debugSnapshot.confirmationCount,
-        REQUIRED_CONFIRMATIONS,
-      )}/${REQUIRED_CONFIRMATIONS})`
-    : null;
-  const isCurrentFrameConfirmed =
-    (debugSnapshot?.confirmationCount ?? 0) >= REQUIRED_CONFIRMATIONS;
+  const shotBannerMessage = scryfallError ?? shotError;
+  const isShooting = shotState !== 'idle';
 
   const toggleTorch = () => {
     recordTorchUsed();
@@ -640,19 +965,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     setTorchOn((v) => !v);
   };
 
-  const togglePause = () =>
-    setIsPaused((prev) => {
-      const next = !prev;
-      if (next) {
-        setTorchOn(false);
-      }
-      return next;
-    });
-
   const handleCollapseResultSheet = () => {
     setSheetExpanded(false);
-    lastCandidateKeyRef.current = null;
-    streakCountRef.current = 0;
   };
 
   const handleExpandResultSheet = () => {
@@ -683,8 +997,52 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     setManualModalVisible(true);
   };
 
+  const dismissShotBanner = () => {
+    setShotError(null);
+    setScryfallError(null);
+  };
+
+  const handleSaveCorpus = async () => {
+    const photoUri = debugSnapshot?.photoUri;
+
+    if (!photoUri) {
+      return;
+    }
+
+    setCorpusBusy(true);
+
+    try {
+      await saveCorpusEntry({ photoUri, truth: corpusTruth });
+      setCorpusTruth('');
+      setReplaySummary(null);
+      await refreshCorpusCount();
+    } catch (error) {
+      setShotError(
+        error instanceof Error ? error.message : 'Falha ao salvar no corpus.',
+      );
+    } finally {
+      setCorpusBusy(false);
+    }
+  };
+
+  const handleReplayCorpus = async () => {
+    setCorpusBusy(true);
+
+    try {
+      setReplaySummary(
+        await replayCorpus({ width: windowWidth, height: windowHeight }),
+      );
+    } catch (error) {
+      setShotError(
+        error instanceof Error ? error.message : 'Falha ao rodar o replay.',
+      );
+    } finally {
+      setCorpusBusy(false);
+    }
+  };
+
   const isCameraActive =
-    isScreenFocused && !isPaused && !sheetExpanded && !manualModalVisible;
+    isScreenFocused && !sheetExpanded && !manualModalVisible;
 
   const peekHeight = getCardPeekHeight(insets.bottom);
   const bottomBarBottom = lastReadResult ? peekHeight + 12 : insets.bottom + 16;
@@ -711,6 +1069,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       <StatusBar style='light' />
 
       <Camera
+        ref={cameraRef}
         style={StyleSheet.absoluteFill}
         device='back'
         isActive={isCameraActive}
@@ -723,18 +1082,21 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         }
         outputs={[photoOutput]}
         enableNativeTapToFocusGesture={true}
-        onConfigured={() => setIsCameraConfigured(true)}
+        onConfigured={() => {
+          setIsCameraConfigured(true);
+          void photoOutput
+            .prepareSettings([
+              { flashMode: 'off', enableDistortionCorrection: false },
+            ])
+            .catch(() => undefined);
+        }}
         onStarted={() => setIsCameraStarted(true)}
         onPreviewStarted={() => setIsCameraStarted(true)}
         onStopped={() => setIsCameraStarted(false)}
         onError={(e) => console.warn('[camera]', e)}
       />
 
-      <CameraOverlay
-        isPaused={isPaused}
-        candidateBadgeText={candidateBadgeText}
-        isConfirmed={isCurrentFrameConfirmed}
-      />
+      <CameraOverlay frame={cardFrame} />
 
       {/* Barra superior: voltar para a Home + toggle do painel de Debug OCR */}
       <View
@@ -822,23 +1184,25 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </View>
       ) : null}
 
-      {/* Painel de Debug opcional (Recorte + OCR + Parser) */}
+      {/* Painel de Debug opcional (foto + recortes + OCR + parser) */}
       {showDebugPanel ? (
         <View
           style={[styles.debugPanel, { top: debugPanelTop }]}
-          pointerEvents='none'
+          pointerEvents='box-none'
         >
           <View style={styles.debugHeaderRow}>
             <Text style={styles.debugBadge}>DEBUG OCR + PARSER</Text>
             <Text style={styles.debugMeta}>
               {debugSnapshot
-                ? `Scan #${debugSnapshot.scanNumber} • ${debugSnapshot.durationMs}ms`
+                ? `${debugSnapshot.attempts.length} recorte(s) · ${debugSnapshot.totalMs}ms`
                 : 'Aguardando captura...'}
             </Text>
           </View>
 
           <View style={styles.debugBodyRow}>
-            {debugSnapshot?.croppedUri ? (
+            {debugSnapshot?.photoUri ? (
+              <DebugPhotoOverlay snapshot={debugSnapshot} />
+            ) : debugSnapshot?.croppedUri ? (
               <Image
                 source={{ uri: debugSnapshot.croppedUri }}
                 style={styles.cropPreview}
@@ -852,7 +1216,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
             <View style={styles.ocrTextBox}>
               <Text style={styles.ocrLabel}>OCR cru:</Text>
-              <Text style={styles.ocrRawText} numberOfLines={2}>
+              <Text style={styles.ocrRawText} numberOfLines={3}>
                 {debugSnapshot?.errorMessage
                   ? `Erro: ${debugSnapshot.errorMessage}`
                   : debugSnapshot?.rawText
@@ -861,40 +1225,162 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               </Text>
 
               <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                Parser ({debugSnapshot?.confirmationCount ?? 0}/
-                {REQUIRED_CONFIRMATIONS}):
+                Parser:
               </Text>
               <Text
                 style={[
                   styles.parsedValue,
-                  isCurrentFrameConfirmed && styles.parsedValueConfirmed,
+                  activeCandidate && styles.parsedValueConfirmed,
+                  !activeCandidate &&
+                    debugSnapshot?.rejectReason &&
+                    styles.parsedValueRejected,
                 ]}
               >
                 {activeCandidate
-                  ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"`
-                  : 'Aguardando padrão SET • Nº...'}
+                  ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"${debugSnapshot?.parsedBy ? ` (${debugSnapshot.parsedBy})` : ''}`
+                  : debugSnapshot?.rejectReason
+                    ? SHOT_REJECT_LABELS[debugSnapshot.rejectReason]
+                    : 'Aguardando captura...'}
               </Text>
+
+              <Text style={[styles.ocrLabel, styles.parsedLabel]}>
+                Recortes:
+              </Text>
+              {debugSnapshot?.attempts.length ? (
+                debugSnapshot.attempts.map((attempt) => (
+                  <Text key={attempt.variantId} style={styles.debugAttemptText}>
+                    {`${attempt.variantId} · ${attempt.width}×${attempt.height} · ${attempt.durationMs}ms · ${
+                      attempt.parsed
+                        ? `${attempt.parsed.setCode} ${attempt.parsed.collectorNumber}`
+                        : (attempt.rejectReason ?? '—')
+                    }`}
+                  </Text>
+                ))
+              ) : (
+                <Text style={styles.debugAttemptText}>—</Text>
+              )}
             </View>
           </View>
+
+          <View style={styles.debugFooter}>
+            <Text style={styles.debugFooterText}>
+              {debugSnapshot
+                ? `foto ${debugSnapshot.photoWidth}×${debugSnapshot.photoHeight} → decod ${debugSnapshot.decodedWidth}×${debugSnapshot.decodedHeight}`
+                : '—'}
+            </Text>
+            <Text style={styles.debugFooterText}>
+              {debugSnapshot?.cropRect
+                ? `recorte ${debugSnapshot.cropRect.width}×${debugSnapshot.cropRect.height} @ ${debugSnapshot.cropRect.x},${debugSnapshot.cropRect.y}`
+                : 'recorte: —'}
+            </Text>
+            <Text style={styles.debugFooterText}>
+              {debugSnapshot
+                ? `foco ${debugSnapshot.focusMs}ms · captura ${debugSnapshot.captureMs}ms · ocr ${debugSnapshot.ocrMs}ms${
+                    debugSnapshot.blurScore !== null
+                      ? ` · nitidez ${Math.round(debugSnapshot.blurScore)}`
+                      : ''
+                  }${debugSnapshot.recaptured ? ' · recapturou' : ''}`
+                : '—'}
+            </Text>
+          </View>
+
+          {__DEV__ ? (
+            <View style={styles.corpusBox}>
+              <Text style={styles.ocrLabel}>
+                {`Corpus (${corpusCount}) — gabarito da foto:`}
+              </Text>
+              <View style={styles.corpusRow}>
+                <TextInput
+                  style={styles.corpusInput}
+                  value={corpusTruth}
+                  onChangeText={setCorpusTruth}
+                  placeholder='BLB 64'
+                  placeholderTextColor='#64748B'
+                  autoCapitalize='characters'
+                  autoCorrect={false}
+                />
+                <Pressable
+                  style={[
+                    styles.corpusButton,
+                    (!debugSnapshot?.photoUri || corpusBusy) &&
+                      styles.corpusButtonDisabled,
+                  ]}
+                  onPress={() => void handleSaveCorpus()}
+                  disabled={!debugSnapshot?.photoUri || corpusBusy}
+                >
+                  <Text style={styles.corpusButtonText}>Salvar</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.corpusButton,
+                    styles.corpusButtonSecondary,
+                    corpusBusy && styles.corpusButtonDisabled,
+                  ]}
+                  onPress={() => void handleReplayCorpus()}
+                  disabled={corpusBusy}
+                >
+                  <Text style={styles.corpusButtonText}>
+                    {corpusBusy ? '…' : 'Replay'}
+                  </Text>
+                </Pressable>
+              </View>
+              {replaySummary ? (
+                <Text style={styles.corpusResult}>
+                  {`${replaySummary.exact}/${replaySummary.total} exatos · ${replaySummary.wrong} errados · ${replaySummary.empty} sem leitura · ${replaySummary.error} erros`}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
 
-      {/* Banner de Fallback Manual quando a leitura falha várias vezes ou ocorre erro */}
-      {(scryfallError ||
-        (!lastReadResult && emptyScanCount >= EMPTY_SCANS_BEFORE_HINT)) &&
-      !sheetExpanded ? (
-        <Pressable
-          style={[styles.fallbackBanner, { bottom: fallbackBannerBottom }]}
-          onPress={() => openManualEntry('banner')}
-        >
-          <Text style={styles.fallbackBannerTitle}>
-            {scryfallError ?? 'Dificuldade para ler o código automaticamente?'}
-          </Text>
-          <Text style={styles.fallbackBannerSubtitle}>
-            Reflexo foil, pouca luz ou cartas antigas (pré-2015) podem impedir o
-            OCR. Toque aqui para digitar o código (ex: FDN 125).
-          </Text>
-        </Pressable>
+      {/* Banner de falha da última foto / do lookup */}
+      {shotBannerMessage && !sheetExpanded ? (
+        <View style={[styles.shotBanner, { bottom: fallbackBannerBottom }]}>
+          <Pressable
+            style={styles.shotBannerClose}
+            onPress={dismissShotBanner}
+            hitSlop={8}
+            accessibilityRole='button'
+            accessibilityLabel='Fechar aviso'
+          >
+            <Text style={styles.shotBannerCloseText}>×</Text>
+          </Pressable>
+          <View style={styles.shotBannerRow}>
+            {debugSnapshot?.croppedUri ? (
+              <Image
+                source={{ uri: debugSnapshot.croppedUri }}
+                style={styles.shotBannerThumb}
+                resizeMode='cover'
+              />
+            ) : null}
+            <View style={styles.shotBannerInfo}>
+              <Text style={styles.shotBannerTitle}>{shotBannerMessage}</Text>
+              <Text style={styles.shotBannerSubtitle}>
+                Aproxime a câmera, evite reflexo e mantenha a carta reta.
+              </Text>
+            </View>
+          </View>
+          <View style={styles.shotBannerActions}>
+            <Pressable
+              style={styles.shotBannerPrimaryAction}
+              onPress={() => void readCardOnce()}
+              disabled={isShooting}
+            >
+              <Text style={styles.shotBannerPrimaryActionText}>
+                Tentar de novo
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.shotBannerSecondaryAction}
+              onPress={() => openManualEntry('banner')}
+            >
+              <Text style={styles.shotBannerSecondaryActionText}>
+                Digitar código
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       ) : null}
 
       {/* Controles inferiores */}
@@ -915,24 +1401,27 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </Pressable>
 
         <Pressable
-          style={styles.manualEntryButton}
-          onPress={() => openManualEntry('button')}
+          style={[
+            styles.shotButton,
+            (!canShoot || isShooting) && styles.shotButtonDisabled,
+          ]}
+          onPress={() => void readCardOnce()}
+          disabled={!canShoot || isShooting}
+          accessibilityRole='button'
+          accessibilityLabel='Tirar foto e ler o código da carta'
         >
-          <Text style={styles.manualEntryButtonText}>Digitar Código</Text>
+          {isShooting ? (
+            <ActivityIndicator size='small' color='#0F172A' />
+          ) : (
+            <Text style={styles.shotButtonText}>Ler carta</Text>
+          )}
         </Pressable>
 
         <Pressable
-          style={[styles.controlButton, isPaused && styles.controlButtonActive]}
-          onPress={togglePause}
+          style={styles.controlButton}
+          onPress={() => openManualEntry('button')}
         >
-          <Text
-            style={[
-              styles.controlButtonText,
-              isPaused && styles.controlButtonTextActive,
-            ]}
-          >
-            {isPaused ? 'Retomar' : 'Pausar'}
-          </Text>
+          <Text style={styles.controlButtonText}>Digitar</Text>
         </Pressable>
       </View>
 
@@ -950,17 +1439,20 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       />
 
       {/* Modal de Fallback Manual */}
-      <ManualFallbackModal
-        visible={manualModalVisible}
-        reasonMessage={scryfallError}
-        onClose={() => setManualModalVisible(false)}
-        onSubmit={(parsed) => {
-          setManualModalVisible(false);
-          setConfirmedCardInfo(parsed);
-          recordManualEntry();
-          void lookupCardInScryfall(parsed, 'manual');
-        }}
-      />
+      {manualModalVisible ? (
+        <ManualFallbackModal
+          visible
+          reasonMessage={scryfallError}
+          initialValue={manualPrefill}
+          onClose={() => setManualModalVisible(false)}
+          onSubmit={(parsed) => {
+            setManualModalVisible(false);
+            setConfirmedCardInfo(parsed);
+            recordManualEntry();
+            void lookupCardInScryfall(parsed, 'manual');
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -1173,8 +1665,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cropPreview: {
-    width: 110,
-    height: 62,
+    width: 72,
+    height: 100,
     borderRadius: 6,
     backgroundColor: '#000',
     borderWidth: 1,
@@ -1212,26 +1704,170 @@ const styles = StyleSheet.create({
   parsedValueConfirmed: {
     color: '#4ADE80',
   },
-  fallbackBanner: {
+  parsedValueRejected: {
+    color: '#FB923C',
+  },
+  debugFooter: {
+    marginTop: 8,
+    gap: 1,
+  },
+  debugFooterText: {
+    color: '#7C8AA0',
+    fontSize: 10,
+    lineHeight: 13,
+    fontFamily: 'monospace',
+  },
+  debugPhotoBox: {
+    width: DEBUG_PHOTO_BOX.width,
+    height: DEBUG_PHOTO_BOX.height,
+    borderRadius: 6,
+    backgroundColor: '#000',
+    borderWidth: 1,
+    borderColor: '#FACC15',
+    overflow: 'hidden',
+  },
+  debugCropRect: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+  },
+  debugCropRectBase: {
+    borderColor: '#FACC15',
+  },
+  debugAttemptText: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    lineHeight: 13,
+    fontFamily: 'monospace',
+  },
+  corpusBox: {
+    marginTop: 8,
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+    paddingTop: 8,
+  },
+  corpusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  corpusInput: {
+    flex: 1,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+    color: '#F8FAFC',
+    fontSize: 13,
+  },
+  corpusButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#38BDF8',
+  },
+  corpusButtonSecondary: {
+    backgroundColor: '#475569',
+  },
+  corpusButtonDisabled: {
+    opacity: 0.45,
+  },
+  corpusButtonText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  corpusResult: {
+    color: '#4ADE80',
+    fontSize: 11,
+  },
+  shotBanner: {
     position: 'absolute',
     left: 16,
     right: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
+    backgroundColor: 'rgba(15, 23, 42, 0.96)',
     borderRadius: 14,
-    padding: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FACC15',
+    gap: 10,
+  },
+  shotBannerClose: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    zIndex: 1,
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
+  shotBannerCloseText: {
+    color: '#94A3B8',
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
+  shotBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  shotBannerThumb: {
+    width: 48,
+    height: 66,
+    borderRadius: 6,
+    backgroundColor: '#000',
     borderWidth: 1,
     borderColor: '#FACC15',
   },
-  fallbackBannerTitle: {
+  shotBannerInfo: {
+    flex: 1,
+    paddingRight: 20,
+  },
+  shotBannerTitle: {
     color: '#FACC15',
     fontSize: 13,
     fontWeight: '800',
     marginBottom: 3,
   },
-  fallbackBannerSubtitle: {
+  shotBannerSubtitle: {
     color: '#E2E8F0',
     fontSize: 12,
     lineHeight: 17,
+  },
+  shotBannerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  shotBannerPrimaryAction: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#38BDF8',
+    alignItems: 'center',
+  },
+  shotBannerPrimaryActionText: {
+    color: '#0F172A',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  shotBannerSecondaryAction: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    alignItems: 'center',
+  },
+  shotBannerSecondaryActionText: {
+    color: '#38BDF8',
+    fontSize: 13,
+    fontWeight: '800',
   },
   bottomBar: {
     position: 'absolute',
@@ -1243,7 +1879,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   controlButton: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 13,
     borderRadius: 12,
     backgroundColor: 'rgba(15, 23, 42, 0.85)',
@@ -1262,16 +1898,21 @@ const styles = StyleSheet.create({
   controlButtonTextActive: {
     color: '#0F172A',
   },
-  manualEntryButton: {
+  shotButton: {
     flex: 1,
+    minHeight: 46,
     paddingVertical: 13,
     borderRadius: 12,
     backgroundColor: '#38BDF8',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  manualEntryButtonText: {
+  shotButtonDisabled: {
+    opacity: 0.55,
+  },
+  shotButtonText: {
     color: '#0F172A',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
   },
 });

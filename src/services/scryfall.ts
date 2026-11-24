@@ -1,6 +1,6 @@
 import type { ImageURISource } from 'react-native';
 import type { ScryfallCard } from '../types/card';
-import { getCachedCard, setCachedCard } from './cardCache';
+import { getCachedCard, makeCacheKey, setCachedCard } from './cardCache';
 import { normalizeCollectorNumber } from './collectorParser';
 
 const SCRYFALL_BASE_URL = 'https://api.scryfall.com';
@@ -42,6 +42,19 @@ export class ScryfallError extends Error {
 export interface FetchCardResult {
   card: ScryfallCard;
   fromCache: boolean;
+}
+
+/** Uma hipótese de leitura do rodapé (sigla + número). */
+export interface CardCandidateRef {
+  setCode: string;
+  collectorNumber: string;
+}
+
+export interface CandidateLookupResult extends FetchCardResult {
+  /** Hipótese que existiu na Scryfall. */
+  candidate: CardCandidateRef;
+  /** Posição da hipótese na ordem de confiança enviada (0 = primeira). */
+  candidateIndex: number;
 }
 
 export interface CollectionFetchResult {
@@ -115,6 +128,114 @@ export async function fetchCardBySetAndNumber(
   await setCachedCard(setCode, collectorNumber, card);
 
   return { card, fromCache: false };
+}
+
+/**
+ * Consulta várias hipóteses de leitura em **uma única** chamada.
+ *
+ * O OCR erra uma letra com frequência (`BL8` em vez de `BLB`), e o endpoint de
+ * coleção aceita até 75 identificadores `{ set, collector_number }` por
+ * request. Assim o custo de considerar 6 hipóteses é o de uma requisição só —
+ * e a primeira que existir vence, na ordem de confiança em que foi enviada.
+ *
+ * Devolve `null` quando nenhuma hipótese existe na Scryfall.
+ */
+export async function fetchFirstExistingCandidate(
+  candidates: readonly CardCandidateRef[],
+): Promise<CandidateLookupResult | null> {
+  const unique: CardCandidateRef[] = [];
+  const seen = new Set<string>();
+
+  for (const candidate of candidates) {
+    const setCode = candidate.setCode.trim().toLowerCase();
+    const collectorNumber = normalizeCollectorNumber(candidate.collectorNumber);
+
+    if (!setCode || !collectorNumber) {
+      continue;
+    }
+
+    const key = makeCacheKey(setCode, collectorNumber);
+
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    unique.push({ setCode, collectorNumber });
+  }
+
+  if (unique.length === 0) {
+    return null;
+  }
+
+  // 1. Cache local: a maioria dos scans repete cartas já vistas.
+  for (let index = 0; index < unique.length; index += 1) {
+    const candidate = unique[index];
+    const cached = await getCachedCard(candidate.setCode, candidate.collectorNumber);
+
+    if (cached) {
+      return { card: cached, fromCache: true, candidate, candidateIndex: index };
+    }
+  }
+
+  // 2. Uma requisição para todas as hipóteses.
+  await waitForRateLimit();
+
+  const response = await fetch(`${SCRYFALL_BASE_URL}/cards/collection`, {
+    method: 'POST',
+    headers: { ...SCRYFALL_HEADERS, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      identifiers: unique.map((candidate) => ({
+        set: candidate.setCode,
+        collector_number: candidate.collectorNumber,
+      })),
+    }),
+  });
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new ScryfallError(
+        'Limite de requisições da Scryfall atingido (HTTP 429). Aguarde alguns segundos.',
+        429,
+      );
+    }
+
+    throw new ScryfallError(
+      `Erro ao consultar Scryfall (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+
+  const payload = (await response.json()) as ScryfallCollectionResponse;
+  // A Scryfall avisa que a ordem de `data` não mapeia 1:1 com os identificadores
+  // enviados quando algum não é encontrado, então casamos pelo conteúdo.
+  const byKey = new Map<string, ScryfallCard>();
+
+  for (const card of payload.data ?? []) {
+    byKey.set(
+      makeCacheKey(card.set, normalizeCollectorNumber(card.collector_number)),
+      card,
+    );
+  }
+
+  for (let index = 0; index < unique.length; index += 1) {
+    const candidate = unique[index];
+    const card = byKey.get(
+      makeCacheKey(candidate.setCode, candidate.collectorNumber),
+    );
+
+    if (!card) {
+      continue;
+    }
+
+    for (const returned of byKey.values()) {
+      await setCachedCard(returned.set, returned.collector_number, returned);
+    }
+
+    return { card, fromCache: false, candidate, candidateIndex: index };
+  }
+
+  return null;
 }
 
 /**

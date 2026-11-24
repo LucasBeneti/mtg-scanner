@@ -17,6 +17,8 @@ import type { ParsedCollectorInfo } from '../types/card';
 interface ManualFallbackModalProps {
   visible: boolean;
   reasonMessage?: string | null;
+  /** Código lido pelo OCR, pré-preenchido para o usuário só corrigir. */
+  initialValue?: string | null;
   onClose: () => void;
   onSubmit: (parsed: ParsedCollectorInfo) => void;
 }
@@ -24,11 +26,14 @@ interface ManualFallbackModalProps {
 export function ManualFallbackModal({
   visible,
   reasonMessage,
+  initialValue = null,
   onClose,
   onSubmit,
 }: ManualFallbackModalProps) {
   const insets = useSafeAreaInsets();
-  const [inputValue, setInputValue] = useState('');
+  // O pai remonta o modal a cada abertura, então o estado nasce com o código
+  // lido: corrigir uma letra é bem mais rápido do que digitar tudo de novo.
+  const [inputValue, setInputValue] = useState(initialValue ?? '');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleConfirm = () => {

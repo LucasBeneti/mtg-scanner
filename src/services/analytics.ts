@@ -57,8 +57,35 @@ export interface AnalyticsEvents {
   'scan code detected': {
     set_code: string;
     collector_number: string;
-    attempts_to_confirm: number;
+    /** Quantos degraus da escada de OCR foram usados até aceitar. */
+    rungs_used: number;
+    /** Regra do parser que aceitou a leitura. */
+    parsed_by: 'strict' | 'same_line' | 'pair';
+    /** A sigla lida não existia e foi corrigida contra a lista real. */
+    set_repaired: boolean;
     torch_on: boolean;
+  };
+  'scan shot': {
+    result: 'parsed' | 'rejected' | 'error';
+    reject_reason:
+      | 'no_anchor'
+      | 'no_number'
+      | 'unsupported_number'
+      | 'disagreement'
+      | 'unconfirmed'
+      | 'unknown_set'
+      | null;
+    focus_ms: number;
+    capture_ms: number;
+    ocr_ms: number;
+    total_ms: number;
+    /** Degraus de recorte efetivamente rodados. */
+    rungs: number;
+    parsed_by: 'strict' | 'same_line' | 'pair' | null;
+    /** Variância do laplaciano no recorte (só medida quando a leitura falha). */
+    blur_score: number | null;
+    /** Houve recaptura automática por foto tremida. */
+    recaptured: boolean;
   };
   'scan lookup succeeded': {
     source: LookupSource;
@@ -68,6 +95,10 @@ export interface AnalyticsEvents {
     collector_number: string;
     has_usd_price: boolean;
     finish_count: number;
+    /** Posição da hipótese que existiu (1 = primeira), ou null no fluxo manual. */
+    candidate_rank: number | null;
+    candidates_tried: number;
+    set_repaired: boolean;
   };
   'scan lookup failed': {
     source: LookupSource;
@@ -76,6 +107,7 @@ export interface AnalyticsEvents {
     latency_ms: number;
     set_code: string;
     collector_number: string;
+    candidate_rank: number | null;
   };
   'scan session ended': {
     mode: 'quick' | 'list';

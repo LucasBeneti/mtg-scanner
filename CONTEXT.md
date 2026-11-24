@@ -29,8 +29,20 @@ O acabamento físico de uma Printing: normal, foil ou etched.
 _Avoid_: tipo, variante
 
 **Scan**:
-Uma leitura da câmera que produz um candidato a Set + Collector number.
+Uma foto tirada pelo usuário a partir da qual o app tenta extrair o Set e o Collector number.
 _Avoid_: captura, leitura
+
+**Scan attempt**:
+Um recorte da mesma foto, processado pelo OCR e pelo parser. Um Scan tem até cinco Scan attempts (a escada de OCR).
+_Avoid_: tentativa, rung, passada
+
+**Confirmation**:
+A regra que aceita o resultado de um Scan. Uma âncora estrita (`SET • IDIOMA` completo) é aceita de imediato; uma leitura frouxa (sigla e número na mesma linha, ou sigla na linha de baixo) só vira Confirmation quando dois Scan attempts concordam com o mesmo código. Sem concordância não há consulta à Scryfall.
+_Avoid_: match, detecção, voto
+
+**Collector window**:
+A região da Printing, no canto inferior esquerdo impresso, onde ficam o Set, o Collector number e o código de idioma. É a mesma região desenhada como guia amarelo, o ponto de foco da câmera e a base de todos os recortes do OCR.
+_Avoid_: caixa amarela, recorte, sub-caixa
 
 **List**:
 Um agrupamento nomeado de cartas que o usuário possui. Listas são independentes e podem se sobrepor.

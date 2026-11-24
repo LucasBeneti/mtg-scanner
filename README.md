@@ -169,5 +169,22 @@ Escaneie o QR Code com o app **MTG Scanner** (ou pressione `a`). Cada `Ctrl+S` a
 
 ```bash
 npx tsc --noEmit    # typecheck
+npx expo lint       # lint
+npm test            # testes de unidade (node --test)
 npx expo-doctor     # diagnostica dependências/config
 ```
+
+## OCR
+
+O ML Kit não é o gargalo: o pipeline de imagem era. A foto é recortada na
+mesma região do guia amarelo (moldura × escala), em até cinco variantes, com
+JPEG e decodificação limitada; leituras frouxas só são aceitas quando dois
+recortes concordam; a sigla é validada contra a lista real de edições e todas
+as hipóteses vão numa única chamada à Scryfall.
+
+- Documentação do pipeline, métrica e limitações: [`docs/ocr-pipeline.md`](docs/ocr-pipeline.md)
+- Corpus de fotos + replay (só em dev): painel **Debug OCR** → **Salvar** / **Replay**
+- Regenerar a lista de edições: `node scripts/generate-set-codes.mjs`
+
+Antes de mudar recorte, resolução ou parser, rode `npm test` e o replay do
+corpus: a métrica é "impressão exata na primeira tentativa", não "achou texto".

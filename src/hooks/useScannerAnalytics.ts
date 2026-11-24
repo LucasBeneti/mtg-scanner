@@ -41,8 +41,12 @@ export interface ScannerAnalytics {
   recordOcrError: () => void;
   recordCodeDetected: (
     parsed: ParsedCollectorInfo,
-    attemptsToConfirm: number,
-    torchOn: boolean,
+    details: {
+      rungsUsed: number;
+      parsedBy: 'strict' | 'same_line' | 'pair';
+      setRepaired: boolean;
+    },
+    torchOn?: boolean,
   ) => void;
   recordLookupSucceeded: () => void;
   recordLookupFailed: () => void;
@@ -53,9 +57,7 @@ export interface ScannerAnalytics {
 }
 
 /**
- * Contadores da sessão de scan em refs: o loop de OCR roda a cada 250ms, então
- * nada aqui pode causar re-render ou emitir evento por frame.
- *
+ * Contadores da sessão de scan em refs: nada aqui pode causar re-render.
  * Emite `scan session started` ao focar a tela e um único `scan session ended`
  * ao sair, com os totais agregados.
  */
@@ -112,15 +114,21 @@ export function useScannerAnalytics({
   const recordCodeDetected = useCallback(
     (
       parsed: ParsedCollectorInfo,
-      attemptsToConfirm: number,
-      torchOn: boolean,
+      details: {
+        rungsUsed: number;
+        parsedBy: 'strict' | 'same_line' | 'pair';
+        setRepaired: boolean;
+      },
+      torchOn = false,
     ) => {
       statsRef.current.codesDetected += 1;
 
       track('scan code detected', {
         set_code: parsed.setCode,
         collector_number: parsed.collectorNumber,
-        attempts_to_confirm: attemptsToConfirm,
+        rungs_used: details.rungsUsed,
+        parsed_by: details.parsedBy,
+        set_repaired: details.setRepaired,
         torch_on: torchOn,
       });
     },
