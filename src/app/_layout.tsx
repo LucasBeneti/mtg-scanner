@@ -1,11 +1,18 @@
+import {
+  ZenKakuGothicNew_400Regular,
+  ZenKakuGothicNew_500Medium,
+  ZenKakuGothicNew_700Bold,
+} from '@expo-google-fonts/zen-kaku-gothic-new';
+import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { PostHogProvider } from 'posthog-react-native';
 import React, { useEffect } from 'react';
 import {
   SafeAreaProvider,
   initialWindowMetrics,
 } from 'react-native-safe-area-context';
+import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { FxRateProvider } from '../hooks/useFxRate';
 import {
   posthog,
@@ -13,11 +20,16 @@ import {
   startSessionReplayIfSampled,
   stopSessionReplay,
 } from '../services/analytics';
+import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const STATIC_SCREEN_NAMES: Record<string, string> = {
   '/': 'Home',
   '/scan': 'Scanner',
   '/lists': 'All lists',
+  '/about': 'About',
+  '/preferences': 'Preferences',
 };
 
 /** `/lists/42` e `/lists/7` são a mesma tela para analytics. */
@@ -49,23 +61,54 @@ function AnalyticsScreens() {
   return null;
 }
 
+function ThemedApp() {
+  const { colors } = useTheme();
+
+  return (
+    <>
+      <ThemedStatusBar />
+      <AnalyticsScreens />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.paper },
+        }}
+      />
+    </>
+  );
+}
+
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    'ClashDisplay-Medium': require('../../assets/fonts/ClashDisplay-Medium.otf'),
+    'ClashDisplay-Semibold': require('../../assets/fonts/ClashDisplay-Semibold.otf'),
+    'ClashDisplay-Bold': require('../../assets/fonts/ClashDisplay-Bold.otf'),
+    ZenKakuGothicNew_400Regular,
+    ZenKakuGothicNew_500Medium,
+    ZenKakuGothicNew_700Bold,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      void SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <PostHogProvider
       client={posthog}
       autocapture={{ captureScreens: false, captureTouches: false }}
     >
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <FxRateProvider>
-          <StatusBar style="light" />
-          <AnalyticsScreens />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: '#0F172A' },
-            }}
-          />
-        </FxRateProvider>
+        <ThemeProvider>
+          <FxRateProvider>
+            <ThemedApp />
+          </FxRateProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </PostHogProvider>
   );

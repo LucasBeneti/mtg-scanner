@@ -11,6 +11,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { makeStyles } from '../../theme/makeStyles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { fonts, radius } from '../../theme/tokens';
 import { MAX_LIST_NAME_LENGTH, normalizeListName } from '../../utils/listName';
 
 interface ListNameModalProps {
@@ -30,6 +33,8 @@ export function ListNameModal({
 }: ListNameModalProps) {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(initialValue ?? '');
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -94,8 +99,8 @@ export function ListNameModal({
                 if (errorMessage) setErrorMessage(null);
               }}
               placeholder='Ex: Cartas para vender'
-              placeholderTextColor='#64748B'
-              selectionColor='#38BDF8'
+              placeholderTextColor={colors.muted}
+              selectionColor={colors.jade}
               maxLength={MAX_LIST_NAME_LENGTH}
               autoFocus
               autoCapitalize='sentences'
@@ -133,7 +138,7 @@ export function ListNameModal({
                 accessibilityState={{ disabled: isSubmitting }}
               >
                 {isSubmitting ? (
-                  <ActivityIndicator size='small' color='#0F172A' />
+                  <ActivityIndicator size='small' color={colors.onJade} />
                 ) : (
                   <Text style={styles.confirmButtonText}>{confirmLabel}</Text>
                 )}
@@ -146,13 +151,13 @@ export function ListNameModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   keyboardView: {
     flex: 1,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: colors.scrim,
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
@@ -160,77 +165,77 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0F172A',
-    padding: 20,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    padding: 22,
+    ...shadows.sheet,
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.ink,
   },
   description: {
-    color: '#94A3B8',
-    fontSize: 13,
-    lineHeight: 19,
     marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.muted,
   },
   input: {
     marginTop: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    color: '#F8FAFC',
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
+    color: colors.ink,
+    fontFamily: fonts.uiMedium,
     fontSize: 15,
-    fontWeight: '600',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
   inputMetaRow: {
     alignItems: 'flex-end',
     marginTop: 6,
   },
   inputHint: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   errorText: {
-    color: '#F87171',
+    marginTop: 8,
+    fontFamily: fonts.ui,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 8,
+    color: colors.ember,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 18,
+    marginTop: 20,
   },
   button: {
     flex: 1,
-    minHeight: 46,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButton: {
-    borderWidth: 1,
-    borderColor: '#334155',
+    backgroundColor: colors.ash,
   },
   cancelButtonText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   confirmButton: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: colors.jade,
+    ...shadows.button,
   },
   confirmButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onJade,
   },
-});
+}));

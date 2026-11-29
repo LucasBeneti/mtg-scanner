@@ -13,6 +13,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFxRate } from '../../hooks/useFxRate';
+import { makeStyles } from '../../theme/makeStyles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { fonts, radius } from '../../theme/tokens';
 import { useMoney } from '../../hooks/useMoney';
 import type { CardListItem } from '../../types/list';
 import type { Currency } from '../../types/currency';
@@ -42,6 +45,8 @@ export function PriceOverrideModal({
   const insets = useSafeAreaInsets();
   const fx = useFxRate();
   const { format, formatLineTotal } = useMoney();
+  const { colors } = useTheme();
+  const styles = useStyles();
 
   const inputCurrency: Currency =
     fx.currency === 'BRL' && fx.rate ? 'BRL' : 'USD';
@@ -192,8 +197,8 @@ export function PriceOverrideModal({
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder='0,00'
-                  placeholderTextColor='#64748B'
-                  selectionColor='#38BDF8'
+                  placeholderTextColor={colors.muted}
+                  selectionColor={colors.jade}
                   keyboardType='decimal-pad'
                   inputMode='decimal'
                   autoFocus
@@ -227,8 +232,8 @@ export function PriceOverrideModal({
                   if (errorMessage) setErrorMessage(null);
                 }}
                 placeholder='Ex: preço de foil antigo na LigaMagic'
-                placeholderTextColor='#64748B'
-                selectionColor='#38BDF8'
+                placeholderTextColor={colors.muted}
+                selectionColor={colors.jade}
                 maxLength={MAX_PRICE_OVERRIDE_NOTE_LENGTH}
                 multiline
                 numberOfLines={3}
@@ -261,7 +266,7 @@ export function PriceOverrideModal({
                   accessibilityState={{ disabled: isSubmitting }}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator size='small' color='#0F172A' />
+                    <ActivityIndicator size='small' color={colors.onJade} />
                   ) : (
                     <Text style={styles.confirmButtonText}>Salvar</Text>
                   )}
@@ -290,13 +295,13 @@ export function PriceOverrideModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   keyboardView: {
     flex: 1,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: colors.scrim,
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
@@ -305,37 +310,38 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     maxHeight: '100%',
     alignSelf: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0F172A',
-    padding: 20,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    padding: 22,
+    ...shadows.sheet,
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.ink,
   },
   cardName: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '700',
     marginTop: 6,
+    fontFamily: fonts.displayMedium,
+    fontSize: 16,
+    lineHeight: 21,
+    color: colors.ink,
   },
   cardMeta: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 3,
+    marginTop: 4,
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    letterSpacing: 0.4,
+    color: colors.muted,
   },
   referenceBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     marginTop: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
   },
   referenceRow: {
     flexDirection: 'row',
@@ -344,110 +350,111 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   referenceLabel: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   referenceValue: {
-    color: '#E2E8F0',
+    fontFamily: fonts.uiMedium,
     fontSize: 11,
-    fontWeight: '700',
+    color: colors.ink,
   },
   fieldLabel: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    fontWeight: '700',
     marginTop: 16,
     marginBottom: 6,
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   priceInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
     paddingHorizontal: 14,
   },
   pricePrefix: {
-    color: '#94A3B8',
-    fontSize: 15,
-    fontWeight: '700',
     marginRight: 8,
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.muted,
   },
   priceInput: {
     flex: 1,
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '800',
     paddingVertical: 12,
+    fontFamily: fonts.uiBold,
+    fontSize: 18,
+    color: colors.ink,
   },
   helperText: {
-    color: '#64748B',
-    fontSize: 11,
-    lineHeight: 16,
     marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 10.5,
+    lineHeight: 16,
+    color: colors.muted,
   },
   previewText: {
-    color: '#4ADE80',
-    fontSize: 12,
-    fontWeight: '700',
     marginTop: 6,
+    fontFamily: fonts.displayMedium,
+    fontSize: 14.5,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
   noteInput: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '600',
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
+    color: colors.ink,
+    fontFamily: fonts.ui,
+    fontSize: 13,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    minHeight: 76,
+    minHeight: 80,
     textAlignVertical: 'top',
   },
   noteCounter: {
     alignSelf: 'flex-end',
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '600',
     marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   errorText: {
-    color: '#F87171',
+    marginTop: 8,
+    fontFamily: fonts.ui,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 8,
+    color: colors.ember,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 18,
+    marginTop: 20,
   },
   button: {
     flex: 1,
-    minHeight: 46,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButton: {
-    borderWidth: 1,
-    borderColor: '#334155',
+    backgroundColor: colors.ash,
   },
   cancelButtonText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   confirmButton: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: colors.jade,
+    ...shadows.button,
   },
   confirmButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onJade,
   },
   removeButton: {
     alignSelf: 'center',
@@ -456,8 +463,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   removeButtonText: {
-    color: '#F87171',
-    fontSize: 12,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 11,
+    color: colors.ember,
   },
-});
+}));

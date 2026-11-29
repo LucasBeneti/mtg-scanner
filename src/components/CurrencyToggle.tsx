@@ -1,11 +1,8 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { makeStyles } from '../theme/makeStyles';
+import { useTheme } from '../theme/ThemeProvider';
+import { fonts, radius } from '../theme/tokens';
 import type { Currency } from '../types/currency';
 
 const OPTIONS: Currency[] = ['USD', 'BRL'];
@@ -23,6 +20,9 @@ export function CurrencyToggle({
   disabled = false,
   isLoading = false,
 }: CurrencyToggleProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+
   return (
     <View style={styles.wrapper}>
       <View
@@ -45,7 +45,7 @@ export function CurrencyToggle({
               style={[styles.option, isActive && styles.optionActive]}
             >
               {showSpinner ? (
-                <ActivityIndicator size='small' color='#38BDF8' />
+                <ActivityIndicator size='small' color={colors.jade} />
               ) : (
                 <Text
                   style={[styles.optionText, isActive && styles.optionTextActive]}
@@ -65,45 +65,44 @@ export function CurrencyToggle({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   wrapper: {
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'flex-end',
+    gap: 5,
   },
   container: {
     flexDirection: 'row',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0F172A',
-    padding: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ash,
+    padding: 3,
+    gap: 2,
   },
   containerDisabled: {
     opacity: 0.5,
   },
   option: {
-    minWidth: 58,
-    borderRadius: 8,
-    paddingVertical: 7,
+    minWidth: 52,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
     paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    backgroundColor: colors.jade,
   },
   optionText: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.7,
+    color: colors.muted,
   },
   optionTextActive: {
-    color: '#38BDF8',
+    color: colors.onJade,
   },
   disabledLabel: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 9,
+    color: colors.muted,
   },
-});
+}));

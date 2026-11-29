@@ -14,6 +14,8 @@ import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMoney } from '../hooks/useMoney';
 import { track } from '../services/analytics';
+import { makeStyles } from '../theme/makeStyles';
+import { fonts, radius } from '../theme/tokens';
 import { getCardImageSource } from '../services/scryfall';
 import type { ScryfallCard } from '../types/card';
 import type { CardFinish } from '../types/list';
@@ -109,6 +111,7 @@ export function CardResultSheet({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { format } = useMoney();
+  const styles = useStyles();
 
   const [finishSelection, setFinishSelection] = useState<{
     cardId: string | null;
@@ -452,7 +455,12 @@ export function CardResultSheet({
             <Text style={styles.mainPriceLabel}>
               Cotação Scryfall ({activeFinish.label})
             </Text>
-            <Text style={styles.mainPriceValue}>
+            <Text
+              style={styles.mainPriceValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
               {activeFinish.usd
                 ? format(parseUsdToCents(activeFinish.usd))
                 : 'Sem cotação'}
@@ -562,32 +570,26 @@ export function CardResultSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   overlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 50,
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.68)',
+    backgroundColor: colors.scrim,
   },
   peek: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#0F172A',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1,
-    borderColor: '#334155',
-    paddingHorizontal: 16,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingHorizontal: 20,
     zIndex: 20,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -4 },
+    ...shadows.sheet,
   },
   peekHandleZone: {
     height: CARD_PEEK_HANDLE_HEIGHT,
@@ -598,7 +600,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#334155',
+    backgroundColor: colors.hairline,
   },
   peekRow: {
     height: CARD_PEEK_ROW_HEIGHT,
@@ -609,55 +611,49 @@ const styles = StyleSheet.create({
   peekImage: {
     width: 40,
     height: 56,
-    borderRadius: 6,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.ash,
   },
   peekImagePlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   peekPlaceholderText: {
-    color: '#64748B',
+    fontFamily: fonts.display,
     fontSize: 16,
-    fontWeight: '700',
+    color: colors.muted,
   },
   peekInfo: {
     flex: 1,
   },
   peekName: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.displayMedium,
+    fontSize: 15.5,
+    color: colors.ink,
   },
   peekMeta: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
     marginTop: 3,
+    fontFamily: fonts.ui,
+    fontSize: 10.5,
+    color: colors.muted,
   },
   peekChevron: {
-    color: '#38BDF8',
+    fontFamily: fonts.ui,
     fontSize: 13,
-    fontWeight: '800',
+    color: colors.jade,
   },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#0F172A',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl + 4,
+    borderTopRightRadius: radius.xl + 4,
     paddingHorizontal: 20,
     maxHeight: '86%',
-    borderTopWidth: 1,
-    borderColor: '#334155',
     zIndex: 30,
-    elevation: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -6 },
+    ...shadows.sheet,
   },
   sheetScroll: {
     flexShrink: 1,
@@ -678,7 +674,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#334155',
+    backgroundColor: colors.hairline,
   },
   headerRow: {
     flexDirection: 'row',
@@ -688,107 +684,119 @@ const styles = StyleSheet.create({
   cardImage: {
     width: 112,
     height: 156,
-    borderRadius: 8,
-    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    backgroundColor: colors.ash,
   },
   cardImagePlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   placeholderText: {
-    color: '#64748B',
+    fontFamily: fonts.ui,
     fontSize: 12,
+    color: colors.muted,
   },
   cardMeta: {
     flex: 1,
     justifyContent: 'center',
   },
   cardName: {
-    color: '#F8FAFC',
-    fontSize: 19,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 27,
+    color: colors.ink,
   },
   cardOriginalName: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 2,
+    marginTop: 3,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.muted,
   },
   setInfo: {
-    color: '#38BDF8',
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 6,
+    marginTop: 8,
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.jade,
   },
   badgesRow: {
+    marginTop: 10,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 8,
   },
   badge: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ash,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
   },
   badgeText: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   cacheBadge: {
-    backgroundColor: 'rgba(74, 222, 128, 0.18)',
+    backgroundColor: colors.brassSoft,
   },
   cacheBadgeText: {
-    color: '#4ADE80',
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.brass,
   },
   apiBadge: {
-    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    backgroundColor: colors.jadeSoft,
   },
   apiBadgeText: {
-    color: '#38BDF8',
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.jade,
   },
   typeLine: {
-    color: '#94A3B8',
-    fontSize: 12,
     marginTop: 8,
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: colors.muted,
   },
   mainPriceBox: {
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
+    borderRadius: radius.lg,
+    backgroundColor: colors.ash,
+    padding: 16,
   },
   mainPriceLabel: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 1,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: colors.muted,
   },
   mainPriceValue: {
-    color: '#4ADE80',
-    fontSize: 32,
-    fontWeight: '800',
-    marginTop: 4,
+    marginTop: 6,
+    fontFamily: fonts.display,
+    fontSize: 40,
+    lineHeight: 45,
+    letterSpacing: -0.6,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
   secondaryPriceValue: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginTop: 4,
+    marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   sectionTitle: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '600',
     marginBottom: 10,
+    fontFamily: fonts.uiMedium,
+    fontSize: 11.5,
+    color: colors.ink,
   },
   finishGrid: {
     flexDirection: 'row',
@@ -797,69 +805,73 @@ const styles = StyleSheet.create({
   },
   finishCard: {
     flex: 1,
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
     paddingVertical: 12,
     paddingHorizontal: 8,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    ...shadows.card,
   },
   finishCardSelected: {
-    borderColor: '#38BDF8',
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    borderColor: colors.jade,
+    backgroundColor: colors.jadeSoft,
   },
   finishCardDisabled: {
     opacity: 0.5,
   },
   finishCardLabel: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
     textAlign: 'center',
+    fontFamily: fonts.uiBold,
+    fontSize: 8.5,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   finishCardLabelSelected: {
-    color: '#F8FAFC',
+    color: colors.jade,
   },
   finishCardPrice: {
-    color: '#E2E8F0',
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 4,
+    marginTop: 5,
+    fontFamily: fonts.displayMedium,
+    fontSize: 15,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
   },
   finishCardPriceSelected: {
-    color: '#38BDF8',
+    color: colors.brass,
   },
   oracleBox: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    padding: 12,
     marginBottom: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.ash,
+    padding: 14,
   },
   oracleTitle: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '700',
+    marginBottom: 5,
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    marginBottom: 4,
+    color: colors.muted,
   },
   oracleText: {
-    color: '#E2E8F0',
-    fontSize: 13,
+    fontFamily: fonts.ui,
+    fontSize: 12,
     lineHeight: 19,
+    color: colors.ink,
   },
   closeButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 12,
+    marginTop: 8,
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
     paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 8,
   },
   closeButtonText: {
-    color: '#CBD5E1',
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
-});
+}));

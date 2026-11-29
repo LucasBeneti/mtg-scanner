@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { makeStyles } from '../../theme/makeStyles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { fonts, radius } from '../../theme/tokens';
 
 interface AddToListSectionProps {
   listName: string;
@@ -26,6 +23,8 @@ export function AddToListSection({
   onAdd,
   onSkip,
 }: AddToListSectionProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -134,7 +133,7 @@ export function AddToListSection({
           accessibilityState={{ disabled: isSubmitting }}
         >
           {isSubmitting ? (
-            <ActivityIndicator size='small' color='#0F172A' />
+            <ActivityIndicator size='small' color={colors.onJade} />
           ) : (
             <Text style={styles.addButtonText}>Adicionar</Text>
           )}
@@ -153,95 +152,96 @@ export function AddToListSection({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   container: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.45)',
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.ash,
+    padding: 16,
     marginBottom: 16,
   },
   title: {
-    color: '#38BDF8',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 1,
     textTransform: 'uppercase',
+    color: colors.jade,
   },
   listName: {
-    color: '#F8FAFC',
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 3,
+    marginTop: 4,
+    fontFamily: fonts.display,
+    fontSize: 17,
+    lineHeight: 22,
+    color: colors.ink,
   },
   metaRow: {
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginTop: 8,
   },
   metaText: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    color: colors.muted,
   },
   existingText: {
-    color: '#FACC15',
-    fontSize: 12,
-    lineHeight: 17,
     marginTop: 8,
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    lineHeight: 17,
+    color: colors.brass,
   },
   quantityRow: {
+    marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
   },
   quantityLabel: {
-    color: '#E2E8F0',
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.ink,
   },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 10,
-    backgroundColor: '#1E293B',
+    gap: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
     paddingHorizontal: 6,
     paddingVertical: 4,
   },
   stepperButton: {
     width: 30,
     height: 30,
-    borderRadius: 8,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#334155',
+    backgroundColor: colors.ash,
   },
   stepperButtonDisabled: {
     opacity: 0.35,
   },
   stepperButtonText: {
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.ui,
+    fontSize: 17,
     lineHeight: 20,
+    color: colors.ink,
   },
   quantityValue: {
     minWidth: 24,
-    color: '#F8FAFC',
-    fontSize: 16,
-    fontWeight: '800',
     textAlign: 'center',
+    fontFamily: fonts.display,
+    fontSize: 16,
+    color: colors.ink,
   },
   errorText: {
-    color: '#F87171',
+    marginTop: 10,
+    fontFamily: fonts.ui,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 10,
+    color: colors.ember,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -250,29 +250,29 @@ const styles = StyleSheet.create({
   },
   addButton: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: '#38BDF8',
+    minHeight: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.jade,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.button,
   },
   addButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onJade,
   },
   skipButton: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
+    minHeight: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   skipButtonText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
-});
+}));

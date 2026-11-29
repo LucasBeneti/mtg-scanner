@@ -1,24 +1,28 @@
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
+import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { useListSummaries } from '../hooks/useListSummaries';
 import { track } from '../services/analytics';
+import { makeStyles } from '../theme/makeStyles';
+import { useTheme } from '../theme/ThemeProvider';
+import { fonts, radius } from '../theme/tokens';
 import type { ListSummary } from '../types/list';
 
 export function AllListsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { summaries, isLoading, error, reload } = useListSummaries();
+  const { colors } = useTheme();
+  const styles = useStyles();
 
   const openList = (summary: ListSummary) => {
     track('list opened', {
@@ -44,7 +48,7 @@ export function AllListsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style='light' />
+      <ThemedStatusBar />
 
       <ScrollView
         contentContainerStyle={[
@@ -62,7 +66,7 @@ export function AllListsScreen() {
           accessibilityRole='button'
           accessibilityLabel='Voltar para a tela inicial'
         >
-          <Text style={styles.backButtonText}>‹ Início</Text>
+          <Text style={styles.backButtonText}>← Início</Text>
         </Pressable>
 
         <Text style={styles.title}>Todas as listas</Text>
@@ -74,7 +78,7 @@ export function AllListsScreen() {
 
         {isLoading ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size='small' color='#38BDF8' />
+            <ActivityIndicator size='small' color={colors.jade} />
             <Text style={styles.stateText}>Carregando listas...</Text>
           </View>
         ) : error ? (
@@ -97,9 +101,10 @@ export function AllListsScreen() {
           </View>
         ) : (
           <View style={styles.listStack}>
-            {summaries.map((summary) => (
+            {summaries.map((summary, index) => (
               <ListPreviewCard
                 key={summary.id}
+                index={index}
                 summary={summary}
                 onPress={() => openList(summary)}
               />
@@ -111,91 +116,96 @@ export function AllListsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.paper,
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
   },
   backButton: {
     alignSelf: 'flex-start',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: 'rgba(15, 23, 42, 0.82)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    ...shadows.card,
   },
   backButtonText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    color: colors.ink,
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 28,
-    fontWeight: '800',
+    marginTop: 26,
+    fontFamily: fonts.display,
+    fontSize: 32,
+    lineHeight: 37,
+    letterSpacing: -0.6,
+    color: colors.ink,
   },
   subtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 20,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.muted,
   },
   listStack: {
-    gap: 10,
+    gap: 8,
   },
   stateCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    padding: 18,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 20,
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    ...shadows.card,
   },
   stateText: {
-    color: '#94A3B8',
+    fontFamily: fonts.ui,
     fontSize: 13,
+    color: colors.muted,
   },
   errorText: {
-    color: '#F87171',
+    fontFamily: fonts.ui,
     fontSize: 13,
     lineHeight: 19,
+    color: colors.ember,
     textAlign: 'center',
   },
   retryButton: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderRadius: radius.sm,
+    backgroundColor: colors.jadeSoft,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   retryButtonText: {
-    color: '#38BDF8',
+    fontFamily: fonts.uiBold,
     fontSize: 12,
-    fontWeight: '700',
+    color: colors.jade,
   },
   emptyCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    padding: 18,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 20,
+    ...shadows.card,
   },
   emptyTitle: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.display,
+    fontSize: 17,
+    color: colors.ink,
   },
   emptyText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    lineHeight: 19,
     marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.muted,
   },
-});
+}));

@@ -1,21 +1,25 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useMoney } from '../../hooks/useMoney';
+import { makeStyles } from '../../theme/makeStyles';
+import { fonts, radius } from '../../theme/tokens';
 import type { ListSummary } from '../../types/list';
 
 interface ListPreviewCardProps {
   summary: ListSummary;
+  index: number;
   onPress: () => void;
 }
 
-export function ListPreviewCard({ summary, onPress }: ListPreviewCardProps) {
+export function ListPreviewCard({
+  summary,
+  index,
+  onPress,
+}: ListPreviewCardProps) {
   const { format } = useMoney();
+  const styles = useStyles();
   const countLabel =
     summary.cardCount === 1 ? '1 carta' : `${summary.cardCount} cartas`;
-  const meta =
-    summary.cardCount === 0
-      ? 'Sem cartas'
-      : `${countLabel} • ${format(summary.estimatedValueUsdCents)}`;
 
   return (
     <Pressable
@@ -24,51 +28,73 @@ export function ListPreviewCard({ summary, onPress }: ListPreviewCardProps) {
       accessibilityRole='button'
       accessibilityLabel={`Abrir lista ${summary.name}`}
     >
+      <Text style={styles.index}>{String(index + 1).padStart(2, '0')}</Text>
+
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
           {summary.name}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {meta}
-        </Text>
+        {summary.cardCount === 0 ? (
+          <Text style={styles.meta}>Sem cartas</Text>
+        ) : (
+          <Text style={styles.meta}>
+            {countLabel} ·{' '}
+            <Text style={styles.metaValue}>
+              {format(summary.estimatedValueUsdCents)}
+            </Text>
+          </Text>
+        )}
       </View>
+
       <Text style={styles.chevron}>›</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
+    gap: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 15,
+    ...shadows.card,
   },
   cardPressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+  },
+  index: {
+    width: 24,
+    flexShrink: 0,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10.5,
+    color: colors.muted,
   },
   info: {
     flex: 1,
   },
   name: {
-    color: '#F8FAFC',
-    fontSize: 16,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 23,
+    color: colors.ink,
   },
   meta: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
     marginTop: 4,
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    color: colors.muted,
+  },
+  metaValue: {
+    fontFamily: fonts.uiMedium,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
   chevron: {
-    color: '#38BDF8',
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: fonts.ui,
+    fontSize: 18,
+    color: colors.jade,
   },
-});
+}));

@@ -178,6 +178,15 @@ export interface AnalyticsEvents {
     source: 'home_primary' | 'home_secondary' | 'list_detail';
     list_id: number | null;
   };
+  'about opened': {
+    source: 'home_footer';
+  };
+  'preferences opened': {
+    source: 'home_header';
+  };
+  'theme changed': {
+    mode: 'light' | 'dark';
+  };
   'prices refreshed': {
     list_id: number;
     item_count: number;

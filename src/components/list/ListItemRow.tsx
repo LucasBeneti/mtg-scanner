@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 import { useMoney } from '../../hooks/useMoney';
 import { getCardImageSourceFromUri } from '../../services/scryfall';
+import { makeStyles } from '../../theme/makeStyles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { fonts, radius } from '../../theme/tokens';
 import type { CardListItem } from '../../types/list';
 import { getFinishLabel } from '../../utils/finish';
 import { getEffectiveUnitPriceUsdCents } from '../../utils/listPrice';
@@ -32,6 +35,8 @@ export const ListItemRow = React.memo(function ListItemRow({
 }: ListItemRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const { format, formatLineTotal } = useMoney();
+  const { colors } = useTheme();
+  const styles = useStyles();
   const imageSource = getCardImageSourceFromUri(item.snapshot.imageUriNormal);
   const hasOverride = item.priceOverrideUsdCents != null;
   const currentPrice = item.currentPriceUsdCents;
@@ -172,7 +177,7 @@ export const ListItemRow = React.memo(function ListItemRow({
         </View>
 
         {isPending ? (
-          <ActivityIndicator size='small' color='#38BDF8' />
+          <ActivityIndicator size='small' color={colors.jade} />
         ) : (
           <Pressable
             style={styles.removeButton}
@@ -189,13 +194,12 @@ export const ListItemRow = React.memo(function ListItemRow({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    padding: 12,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 14,
+    ...shadows.card,
   },
   cardPending: {
     opacity: 0.7,
@@ -207,121 +211,126 @@ const styles = StyleSheet.create({
   image: {
     width: 48,
     height: 67,
-    borderRadius: 6,
-    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    backgroundColor: colors.ash,
   },
   imagePlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   imagePlaceholderText: {
-    color: '#64748B',
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 16,
+    color: colors.muted,
   },
   info: {
     flex: 1,
     justifyContent: 'center',
   },
   name: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.displayMedium,
+    fontSize: 15.5,
+    lineHeight: 20,
+    color: colors.ink,
   },
   meta: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '600',
     marginTop: 3,
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    color: colors.muted,
   },
   badgeRow: {
+    marginTop: 7,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 7,
+    gap: 6,
   },
   finishBadge: {
-    borderRadius: 6,
-    backgroundColor: 'rgba(56, 189, 248, 0.16)',
-    paddingHorizontal: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.jadeSoft,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   finishBadgeText: {
-    color: '#38BDF8',
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.jade,
   },
   overrideBadge: {
-    borderRadius: 6,
-    backgroundColor: 'rgba(251, 191, 36, 0.16)',
-    paddingHorizontal: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brassSoft,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   overrideBadgeText: {
-    color: '#FBBF24',
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.brass,
   },
   noteBadge: {
-    borderRadius: 6,
-    backgroundColor: 'rgba(148, 163, 184, 0.16)',
-    paddingHorizontal: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ash,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   noteBadgeText: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.muted,
   },
   priceButton: {
     alignSelf: 'flex-start',
+    marginTop: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
+    gap: 5,
     paddingVertical: 2,
   },
   unitPrice: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '600',
     flexShrink: 1,
+    fontFamily: fonts.ui,
+    fontSize: 10.5,
+    color: colors.muted,
   },
   priceEditIcon: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.ui,
+    fontSize: 10.5,
+    color: colors.muted,
   },
   entryPrice: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '600',
     marginTop: 2,
+    fontFamily: fonts.ui,
+    fontSize: 9.5,
+    color: colors.muted,
   },
   footer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#334155',
   },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderRadius: 9,
-    backgroundColor: '#0F172A',
+    gap: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
     paddingHorizontal: 4,
     paddingVertical: 3,
   },
   stepperButton: {
     width: 28,
     height: 28,
-    borderRadius: 7,
-    backgroundColor: '#334155',
+    borderRadius: 9,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -329,45 +338,45 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   stepperButtonText: {
-    color: '#F8FAFC',
-    fontSize: 17,
-    fontWeight: '700',
-    lineHeight: 19,
+    fontFamily: fonts.ui,
+    fontSize: 15,
+    lineHeight: 18,
+    color: colors.ink,
   },
   quantityValue: {
-    minWidth: 22,
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '800',
+    minWidth: 20,
     textAlign: 'center',
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+    color: colors.ink,
   },
   totalBox: {
     flex: 1,
     alignItems: 'flex-end',
   },
   totalLabel: {
-    color: '#64748B',
-    fontSize: 9,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 8,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: colors.muted,
   },
   totalValue: {
-    color: '#4ADE80',
-    fontSize: 14,
-    fontWeight: '800',
     marginTop: 1,
+    fontFamily: fonts.display,
+    fontSize: 16,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
   removeButton: {
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.5)',
-    paddingHorizontal: 9,
-    paddingVertical: 7,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
   },
   removeButtonText: {
-    color: '#F87171',
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    color: colors.ember,
   },
-});
+}));

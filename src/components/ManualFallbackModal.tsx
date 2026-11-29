@@ -4,13 +4,15 @@ import {
   Modal,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { track } from '../services/analytics';
+import { makeStyles } from '../theme/makeStyles';
+import { useTheme } from '../theme/ThemeProvider';
+import { fonts, radius } from '../theme/tokens';
 import { parseManualInput } from '../services/collectorParser';
 import type { ParsedCollectorInfo } from '../types/card';
 
@@ -34,6 +36,8 @@ export function ManualFallbackModal({
   // O pai remonta o modal a cada abertura, então o estado nasce com o código
   // lido: corrigir uma letra é bem mais rápido do que digitar tudo de novo.
   const [inputValue, setInputValue] = useState(initialValue ?? '');
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleConfirm = () => {
@@ -92,7 +96,7 @@ export function ManualFallbackModal({
               if (validationError) setValidationError(null);
             }}
             placeholder="Ex: FDN 125 ou BLB 64"
-            placeholderTextColor="#64748B"
+            placeholderTextColor={colors.muted}
             autoCapitalize="characters"
             autoCorrect={false}
             autoFocus={true}
@@ -117,96 +121,99 @@ export function ManualFallbackModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
   card: {
     width: '100%',
-    backgroundColor: '#0F172A',
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: 22,
+    ...shadows.sheet,
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 12,
+    marginBottom: 14,
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.ink,
   },
   reasonBox: {
-    backgroundColor: 'rgba(250, 204, 21, 0.1)',
-    borderLeftWidth: 3,
-    borderLeftColor: '#FACC15',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 16,
+    marginBottom: 18,
+    borderRadius: radius.md,
+    backgroundColor: colors.jadeSoft,
+    padding: 14,
   },
   reasonTitle: {
-    color: '#FACC15',
-    fontSize: 12,
-    fontWeight: '700',
     marginBottom: 4,
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.jade,
   },
   reasonText: {
-    color: '#CBD5E1',
-    fontSize: 12,
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
     lineHeight: 18,
+    color: colors.muted,
   },
   inputLabel: {
-    color: '#E2E8F0',
-    fontSize: 13,
-    fontWeight: '600',
     marginBottom: 8,
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   input: {
-    backgroundColor: '#1E293B',
-    color: '#F8FAFC',
-    borderRadius: 12,
+    backgroundColor: colors.ash,
+    color: colors.ink,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
+    fontFamily: fonts.uiMedium,
     fontSize: 16,
-    fontWeight: '700',
-    borderWidth: 1,
-    borderColor: '#475569',
   },
   errorText: {
-    color: '#F87171',
-    fontSize: 12,
     marginTop: 8,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.ember,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 18,
+    marginTop: 20,
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#1E293B',
+    paddingVertical: 13,
+    borderRadius: radius.md,
+    backgroundColor: colors.ash,
     alignItems: 'center',
   },
   cancelButtonText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   submitButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#38BDF8',
+    paddingVertical: 13,
+    borderRadius: radius.md,
+    backgroundColor: colors.jade,
     alignItems: 'center',
+    ...shadows.button,
   },
   submitButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onJade,
   },
-});
+}));

@@ -51,6 +51,12 @@ import {
 import { setCodeIndex } from '../services/setCodes';
 import { cardFrameRect, collectorBoxRect } from '../services/shotGeometry';
 import {
+  fonts,
+  radius,
+  scannerColors as colors,
+  scannerShadows as shadows,
+} from '../theme/tokens';
+import {
   addCardToList,
   getListById,
   getListItemsForCard,
@@ -940,10 +946,10 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           accessibilityRole='button'
           accessibilityLabel='Voltar para a tela inicial'
         >
-          <Text style={styles.backButtonText}>‹ Início</Text>
+          <Text style={styles.backButtonText}>← Início</Text>
         </Pressable>
         <Text style={styles.permissionTitle}>
-          Permissão de Câmera Necessária
+          Permissão de câmera necessária
         </Text>
         <Text style={styles.permissionDescription}>
           Autorize o acesso à câmera para visualizar o scanner de cartas.
@@ -1109,7 +1115,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           accessibilityRole='button'
           accessibilityLabel='Voltar para a tela inicial'
         >
-          <Text style={styles.backButtonText}>‹ Início</Text>
+          <Text style={styles.backButtonText}>← Início</Text>
         </Pressable>
 
         <Pressable
@@ -1157,7 +1163,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       {/* Toast de carregamento ao buscar na Scryfall */}
       {isFetchingScryfall ? (
         <View style={[styles.fetchingToast, { top: statusToastTop }]}>
-          <ActivityIndicator size='small' color='#38BDF8' />
+          <ActivityIndicator size='small' color={colors.jadeLight} />
           <Text style={styles.fetchingToastText}>
             Buscando {confirmedCardInfo?.setCode.toUpperCase()} #
             {confirmedCardInfo?.collectorNumber}...
@@ -1295,7 +1301,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                   value={corpusTruth}
                   onChangeText={setCorpusTruth}
                   placeholder='BLB 64'
-                  placeholderTextColor='#64748B'
+                  placeholderTextColor={colors.scannerMuted}
                   autoCapitalize='characters'
                   autoCorrect={false}
                 />
@@ -1385,44 +1391,59 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
       {/* Controles inferiores */}
       <View style={[styles.bottomBar, { bottom: bottomBarBottom }]}>
-        <Pressable
-          style={[styles.controlButton, torchOn && styles.controlButtonActive]}
-          onPress={toggleTorch}
-          disabled={!isCameraActive}
-        >
-          <Text
-            style={[
-              styles.controlButtonText,
-              torchOn && styles.controlButtonTextActive,
-            ]}
+        <View style={styles.controlColumn}>
+          <Pressable
+            style={[styles.controlButton, torchOn && styles.controlButtonActive]}
+            onPress={toggleTorch}
+            disabled={!isCameraActive}
+            accessibilityRole='button'
+            accessibilityLabel='Alternar lanterna'
           >
-            {torchOn ? 'Luz: ON' : 'Luz: OFF'}
-          </Text>
-        </Pressable>
+            <Text
+              style={[
+                styles.controlButtonText,
+                torchOn && styles.controlButtonTextActive,
+              ]}
+            >
+              {torchOn ? 'ON' : 'OFF'}
+            </Text>
+          </Pressable>
+          <Text style={styles.controlLabel}>LUZ</Text>
+        </View>
 
-        <Pressable
-          style={[
-            styles.shotButton,
-            (!canShoot || isShooting) && styles.shotButtonDisabled,
-          ]}
-          onPress={() => void readCardOnce()}
-          disabled={!canShoot || isShooting}
-          accessibilityRole='button'
-          accessibilityLabel='Tirar foto e ler o código da carta'
-        >
-          {isShooting ? (
-            <ActivityIndicator size='small' color='#0F172A' />
-          ) : (
-            <Text style={styles.shotButtonText}>Ler carta</Text>
-          )}
-        </Pressable>
+        <View style={styles.shutterColumn}>
+          <Pressable
+            style={[
+              styles.shotButton,
+              (!canShoot || isShooting) && styles.shotButtonDisabled,
+            ]}
+            onPress={() => void readCardOnce()}
+            disabled={!canShoot || isShooting}
+            accessibilityRole='button'
+            accessibilityLabel='Tirar foto e ler o código da carta'
+          >
+            {isShooting ? (
+              <ActivityIndicator size='small' color={colors.white} />
+            ) : (
+              <View style={styles.shotButtonInner}>
+                <View style={styles.shotButtonCore} />
+              </View>
+            )}
+          </Pressable>
+          <Text style={styles.shotLabel}>LER CARTA</Text>
+        </View>
 
-        <Pressable
-          style={styles.controlButton}
-          onPress={() => openManualEntry('button')}
-        >
-          <Text style={styles.controlButtonText}>Digitar</Text>
-        </Pressable>
+        <View style={styles.controlColumn}>
+          <Pressable
+            style={styles.controlButton}
+            onPress={() => openManualEntry('button')}
+            accessibilityRole='button'
+            accessibilityLabel='Digitar código da carta'
+          >
+            <Text style={styles.controlButtonText}>123</Text>
+          </Pressable>
+          <Text style={styles.controlLabel}>DIGITAR</Text>
+        </View>
       </View>
 
       {/* Bottom Sheet com detalhes da carta e todos os preços disponíveis */}
@@ -1460,187 +1481,193 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: colors.sumi,
   },
   permissionContainer: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.sumi,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,
   },
   permissionTitle: {
-    color: '#F8FAFC',
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.white,
     textAlign: 'center',
     marginBottom: 10,
   },
   permissionDescription: {
-    color: '#94A3B8',
-    fontSize: 14,
-    textAlign: 'center',
+    fontFamily: fonts.ui,
+    fontSize: 13,
     lineHeight: 20,
+    color: colors.scannerMuted,
+    textAlign: 'center',
     marginBottom: 24,
   },
   primaryButton: {
-    backgroundColor: '#38BDF8',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: colors.jade,
+    paddingHorizontal: 26,
+    paddingVertical: 15,
+    borderRadius: radius.md,
+    ...shadows.button,
   },
   primaryButtonText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.white,
   },
   topBar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 20,
+    right: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 10,
   },
   backButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    backgroundColor: colors.scannerPanel,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.scannerHairline,
   },
   backButtonText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    color: colors.white,
   },
   permissionBackButton: {
     position: 'absolute',
-    left: 16,
+    left: 20,
   },
   listModeBar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    borderRadius: 14,
+    left: 20,
+    right: 20,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.45)',
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderColor: 'rgba(79, 185, 157, 0.38)',
+    backgroundColor: colors.scannerPanel,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     zIndex: 9,
   },
   listModeErrorBar: {
-    borderColor: 'rgba(248, 113, 113, 0.55)',
+    borderColor: 'rgba(184, 69, 34, 0.55)',
   },
   listModeLabel: {
-    color: '#38BDF8',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontFamily: fonts.uiBold,
+    fontSize: 8.5,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    color: colors.jadeLight,
   },
   listModeName: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2,
+    marginTop: 3,
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.white,
   },
   listModeErrorText: {
-    color: '#FCA5A5',
-    fontSize: 12,
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
     lineHeight: 17,
-    fontWeight: '600',
+    color: '#F0A18A',
   },
   addedToast: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 20,
+    right: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 14,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.5)',
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
+    borderColor: 'rgba(79, 185, 157, 0.4)',
+    backgroundColor: 'rgba(14, 21, 18, 0.94)',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     zIndex: 12,
   },
   addedToastInfo: {
     flex: 1,
   },
   addedToastTitle: {
-    color: '#4ADE80',
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 11,
+    color: colors.jadeLight,
   },
   addedToastSubtitle: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '600',
     marginTop: 2,
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.scannerMuted,
   },
   addedToastAction: {
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(79, 185, 157, 0.16)',
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
   addedToastActionText: {
-    color: '#38BDF8',
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    color: colors.jadeLight,
   },
   debugToggleButton: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.scannerPanel,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.scannerHairline,
   },
   debugToggleButtonActive: {
-    backgroundColor: '#FACC15',
-    borderColor: '#FACC15',
+    backgroundColor: colors.brassBright,
+    borderColor: colors.brassBright,
   },
   debugToggleText: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.5,
+    color: colors.scannerMuted,
   },
   debugToggleTextActive: {
-    color: '#0F172A',
+    color: colors.ink,
   },
   fetchingToast: {
     position: 'absolute',
-    left: 16,
+    left: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 7,
+    paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+    borderRadius: radius.pill,
+    backgroundColor: colors.scannerPanel,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: 'rgba(79, 185, 157, 0.35)',
   },
   fetchingToastText: {
-    color: '#F8FAFC',
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 11,
+    color: colors.white,
   },
   debugPanel: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    borderRadius: 14,
-    padding: 12,
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(14, 21, 18, 0.94)',
+    borderRadius: radius.lg,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.scannerHairline,
   },
   debugHeaderRow: {
     flexDirection: 'row',
@@ -1649,15 +1676,15 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   debugBadge: {
-    color: '#FACC15',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.6,
+    color: colors.brassBright,
   },
   debugMeta: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 9,
+    color: colors.scannerMuted,
   },
   debugBodyRow: {
     flexDirection: 'row',
@@ -1667,84 +1694,85 @@ const styles = StyleSheet.create({
   cropPreview: {
     width: 72,
     height: 100,
-    borderRadius: 6,
+    borderRadius: 10,
     backgroundColor: '#000',
     borderWidth: 1,
-    borderColor: '#FACC15',
+    borderColor: colors.brassBright,
   },
   cropPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   cropPlaceholderText: {
-    color: '#64748B',
-    fontSize: 10,
+    fontFamily: fonts.ui,
+    fontSize: 9,
+    color: colors.scannerMuted,
   },
   ocrTextBox: {
     flex: 1,
   },
   ocrLabel: {
-    color: '#94A3B8',
-    fontSize: 11,
+    fontFamily: fonts.ui,
+    fontSize: 9,
+    color: colors.scannerMuted,
   },
   parsedLabel: {
     marginTop: 4,
   },
   ocrRawText: {
-    color: '#CBD5E1',
-    fontSize: 12,
+    color: '#E8E3D8',
+    fontSize: 11,
     fontFamily: 'monospace',
   },
   parsedValue: {
-    color: '#FACC15',
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.brassBright,
+    fontSize: 11,
     fontFamily: 'monospace',
   },
   parsedValueConfirmed: {
-    color: '#4ADE80',
+    color: colors.jadeLight,
   },
   parsedValueRejected: {
-    color: '#FB923C',
+    color: '#F0A18A',
   },
   debugFooter: {
     marginTop: 8,
     gap: 1,
   },
   debugFooterText: {
-    color: '#7C8AA0',
-    fontSize: 10,
-    lineHeight: 13,
+    color: '#8C877C',
+    fontSize: 9,
+    lineHeight: 12,
     fontFamily: 'monospace',
   },
   debugPhotoBox: {
     width: DEBUG_PHOTO_BOX.width,
     height: DEBUG_PHOTO_BOX.height,
-    borderRadius: 6,
+    borderRadius: 10,
     backgroundColor: '#000',
     borderWidth: 1,
-    borderColor: '#FACC15',
+    borderColor: colors.brassBright,
     overflow: 'hidden',
   },
   debugCropRect: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: colors.jadeLight,
   },
   debugCropRectBase: {
-    borderColor: '#FACC15',
+    borderColor: colors.brassBright,
   },
   debugAttemptText: {
-    color: '#CBD5E1',
-    fontSize: 10,
-    lineHeight: 13,
+    color: '#E8E3D8',
+    fontSize: 9,
+    lineHeight: 12,
     fontFamily: 'monospace',
   },
   corpusBox: {
     marginTop: 8,
     gap: 6,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: colors.scannerHairline,
     paddingTop: 8,
   },
   corpusRow: {
@@ -1756,42 +1784,45 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 34,
     paddingHorizontal: 8,
-    borderRadius: 8,
+    borderRadius: 9,
+    backgroundColor: '#1A211D',
     borderWidth: 1,
-    borderColor: '#334155',
-    color: '#F8FAFC',
-    fontSize: 13,
+    borderColor: colors.scannerHairline,
+    color: colors.white,
+    fontFamily: fonts.ui,
+    fontSize: 12,
   },
   corpusButton: {
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#38BDF8',
+    borderRadius: 9,
+    backgroundColor: colors.jade,
   },
   corpusButtonSecondary: {
-    backgroundColor: '#475569',
+    backgroundColor: '#2A322D',
   },
   corpusButtonDisabled: {
     opacity: 0.45,
   },
   corpusButtonText: {
-    color: '#0F172A',
-    fontSize: 12,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 11,
+    color: colors.white,
   },
   corpusResult: {
-    color: '#4ADE80',
-    fontSize: 11,
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.jadeLight,
   },
   shotBanner: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.96)',
-    borderRadius: 14,
-    padding: 12,
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(14, 21, 18, 0.96)',
+    borderRadius: radius.lg,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#FACC15',
+    borderColor: colors.ember,
     gap: 10,
   },
   shotBannerClose: {
@@ -1806,9 +1837,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   shotBannerCloseText: {
-    color: '#94A3B8',
+    color: colors.scannerMuted,
     fontSize: 20,
-    fontWeight: '700',
     lineHeight: 22,
   },
   shotBannerRow: {
@@ -1819,25 +1849,26 @@ const styles = StyleSheet.create({
   shotBannerThumb: {
     width: 48,
     height: 66,
-    borderRadius: 6,
+    borderRadius: 8,
     backgroundColor: '#000',
     borderWidth: 1,
-    borderColor: '#FACC15',
+    borderColor: colors.ember,
   },
   shotBannerInfo: {
     flex: 1,
     paddingRight: 20,
   },
   shotBannerTitle: {
-    color: '#FACC15',
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+    color: '#F0A18A',
     marginBottom: 3,
   },
   shotBannerSubtitle: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    lineHeight: 17,
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.white,
   },
   shotBannerActions: {
     flexDirection: 'row',
@@ -1846,73 +1877,112 @@ const styles = StyleSheet.create({
   },
   shotBannerPrimaryAction: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: '#38BDF8',
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.jade,
     alignItems: 'center',
+    ...shadows.button,
   },
   shotBannerPrimaryActionText: {
-    color: '#0F172A',
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+    color: colors.white,
   },
   shotBannerSecondaryAction: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: colors.scannerHairline,
     alignItems: 'center',
   },
   shotBannerSecondaryActionText: {
-    color: '#38BDF8',
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 12,
+    color: colors.white,
   },
   bottomBar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 24,
+    right: 24,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: 10,
+  },
+  controlColumn: {
+    width: 56,
+    alignItems: 'center',
   },
   controlButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.scannerPanel,
     borderWidth: 1,
-    borderColor: '#334155',
-  },
-  controlButtonActive: {
-    backgroundColor: '#FACC15',
-    borderColor: '#FACC15',
-  },
-  controlButtonText: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  controlButtonTextActive: {
-    color: '#0F172A',
-  },
-  shotButton: {
-    flex: 1,
-    minHeight: 46,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: '#38BDF8',
+    borderColor: colors.scannerHairline,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  controlButtonActive: {
+    backgroundColor: colors.white,
+    borderColor: colors.white,
+  },
+  controlButtonText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: colors.white,
+  },
+  controlButtonTextActive: {
+    color: colors.ink,
+  },
+  controlLabel: {
+    marginTop: 8,
+    fontFamily: fonts.uiBold,
+    fontSize: 8,
+    letterSpacing: 1.1,
+    color: colors.scannerMuted,
+  },
+  shutterColumn: {
+    alignItems: 'center',
+  },
+  shotButton: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shotButtonInner: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.35,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  shotButtonCore: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    backgroundColor: colors.ink,
   },
   shotButtonDisabled: {
     opacity: 0.55,
   },
-  shotButtonText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '800',
+  shotLabel: {
+    marginTop: 10,
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 1.3,
+    color: colors.white,
   },
 });

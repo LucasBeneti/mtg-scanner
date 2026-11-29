@@ -8,6 +8,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { makeStyles } from '../../theme/makeStyles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { fonts, radius } from '../../theme/tokens';
 
 interface ConfirmDialogProps {
   title: string;
@@ -30,6 +33,8 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const insets = useSafeAreaInsets();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleConfirm = async () => {
@@ -106,7 +111,7 @@ export function ConfirmDialog({
               {isSubmitting ? (
                 <ActivityIndicator
                   size='small'
-                  color={destructive ? '#F8FAFC' : '#0F172A'}
+                  color={destructive ? colors.onEmber : colors.onJade}
                 />
               ) : (
                 <Text
@@ -127,10 +132,10 @@ export function ConfirmDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: colors.scrim,
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
@@ -138,28 +143,30 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0F172A',
-    padding: 20,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    padding: 22,
+    ...shadows.sheet,
   },
   title: {
-    color: '#F8FAFC',
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.ink,
   },
   message: {
-    color: '#94A3B8',
+    marginTop: 8,
+    fontFamily: fonts.ui,
     fontSize: 13,
     lineHeight: 20,
-    marginTop: 8,
+    color: colors.muted,
   },
   errorText: {
-    color: '#F87171',
+    marginTop: 8,
+    fontFamily: fonts.ui,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 8,
+    color: colors.ember,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -168,34 +175,39 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-    minHeight: 46,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButton: {
-    borderWidth: 1,
-    borderColor: '#334155',
+    backgroundColor: colors.ash,
   },
   cancelButtonText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   confirmButton: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: colors.jade,
+    ...shadows.button,
   },
   confirmButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onJade,
   },
   destructiveButton: {
-    backgroundColor: '#DC2626',
+    backgroundColor: colors.ember,
+    shadowColor: colors.ember,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    elevation: 5,
   },
   destructiveButtonText: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    color: colors.onEmber,
   },
-});
+}));

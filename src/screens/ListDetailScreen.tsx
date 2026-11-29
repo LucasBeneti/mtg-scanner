@@ -1,17 +1,16 @@
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CurrencyToggle } from '../components/CurrencyToggle';
+import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ConfirmDialog } from '../components/list/ConfirmDialog';
 import { ListItemRow } from '../components/list/ListItemRow';
 import { ListNameModal } from '../components/list/ListNameModal';
@@ -34,6 +33,9 @@ import {
   refreshListPrices,
   type PriceRefreshResult,
 } from '../services/priceRefresh';
+import { makeStyles } from '../theme/makeStyles';
+import { useTheme } from '../theme/ThemeProvider';
+import { fonts, radius } from '../theme/tokens';
 import type { CardListItem } from '../types/list';
 import { formatRelativeUpdateTime } from '../utils/datetime';
 import { formatRateDate, formatRateMicros } from '../utils/money';
@@ -72,6 +74,8 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     null,
   );
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const { colors } = useTheme();
+  const styles = useStyles();
 
   const handleGoBack = () => {
     if (router.canGoBack()) {
@@ -228,7 +232,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   if (isLoading || error || detail == null) {
     return (
       <View style={styles.container}>
-        <StatusBar style='light' />
+        <ThemedStatusBar />
         <ScrollView
           contentContainerStyle={[
             styles.content,
@@ -250,7 +254,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
           {isLoading ? (
             <View style={styles.stateCard}>
-              <ActivityIndicator size='small' color='#38BDF8' />
+              <ActivityIndicator size='small' color={colors.jade} />
               <Text style={styles.stateText}>Carregando lista...</Text>
             </View>
           ) : error ? (
@@ -290,7 +294,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
   return (
     <View style={styles.container}>
-      <StatusBar style='light' />
+      <ThemedStatusBar />
 
       <FlatList
         data={detail.items}
@@ -321,13 +325,8 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             <Text style={styles.subtitle}>{countLabel}</Text>
 
             <View style={styles.summaryCard}>
-              <Text style={styles.summaryLabel}>VALOR ESTIMADO</Text>
-              <Text style={styles.summaryValue}>
-                {format(detail.estimatedValueUsdCents)}
-              </Text>
-              <Text style={styles.summaryMeta}>{countLabel} nesta lista</Text>
-
-              <View style={styles.currencyRow}>
+              <View style={styles.summaryTopRow}>
+                <Text style={styles.summaryLabel}>VALOR ESTIMADO</Text>
                 <CurrencyToggle
                   value={fx.currency}
                   onChange={fx.setCurrency}
@@ -335,6 +334,16 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                   isLoading={fx.isLoading}
                 />
               </View>
+
+              <Text
+                style={styles.summaryValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {format(detail.estimatedValueUsdCents)}
+              </Text>
+              <Text style={styles.summaryMeta}>{countLabel} nesta lista</Text>
 
               {fx.currency === 'BRL' && rateMeta ? (
                 <>
@@ -349,7 +358,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                       hitSlop={6}
                     >
                       {fx.isRefreshing ? (
-                        <ActivityIndicator size='small' color='#38BDF8' />
+                        <ActivityIndicator size='small' color={colors.jade} />
                       ) : (
                         <Text style={styles.rateRefreshText}>Atualizar</Text>
                       )}
@@ -389,7 +398,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 accessibilityLabel='Atualizar preços da lista'
               >
                 {isRefreshing ? (
-                  <ActivityIndicator size='small' color='#38BDF8' />
+                  <ActivityIndicator size='small' color={colors.jade} />
                 ) : (
                   <Text style={styles.refreshButtonText}>Atualizar preços</Text>
                 )}
@@ -432,6 +441,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
               <Text style={styles.addCardsPrimaryButtonText}>
                 Adicionar cartas
               </Text>
+              <Text style={styles.addCardsPrimaryButtonArrow}>→</Text>
             </Pressable>
 
             <View style={styles.actionsRow}>
@@ -608,70 +618,78 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.paper,
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
   },
   backButton: {
     alignSelf: 'flex-start',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: 'rgba(15, 23, 42, 0.82)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 20,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    marginBottom: 24,
+    ...shadows.card,
   },
   backButtonText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    color: colors.ink,
   },
   title: {
-    color: '#F8FAFC',
+    fontFamily: fonts.display,
     fontSize: 28,
-    fontWeight: '800',
+    lineHeight: 34,
+    letterSpacing: -0.5,
+    color: colors.ink,
   },
   subtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 20,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.muted,
   },
   summaryCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
     padding: 18,
-    alignItems: 'center',
     marginBottom: 14,
+    ...shadows.raised,
+  },
+  summaryTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   summaryLabel: {
-    color: '#94A3B8',
+    fontFamily: fonts.uiBold,
     fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   summaryValue: {
-    color: '#4ADE80',
-    fontSize: 30,
-    fontWeight: '800',
-    marginTop: 4,
+    marginTop: 12,
+    fontFamily: fonts.display,
+    fontSize: 42,
+    lineHeight: 47,
+    letterSpacing: -0.6,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
   summaryMeta: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
     marginTop: 4,
-  },
-  currencyRow: {
-    marginTop: 14,
+    fontFamily: fonts.ui,
+    fontSize: 11,
+    color: colors.muted,
   },
   rateRow: {
     alignSelf: 'stretch',
@@ -683,25 +701,27 @@ const styles = StyleSheet.create({
   },
   rateMeta: {
     flex: 1,
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 9.5,
+    color: colors.muted,
   },
   rateRefreshButton: {
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
   rateRefreshText: {
-    color: '#38BDF8',
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 9,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.jade,
   },
   rateDisclaimer: {
     alignSelf: 'stretch',
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '600',
     marginTop: 4,
+    fontFamily: fonts.ui,
+    fontSize: 9,
+    color: colors.muted,
   },
   rateErrorRow: {
     alignSelf: 'stretch',
@@ -713,14 +733,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   rateErrorText: {
-    color: '#F87171',
+    fontFamily: fonts.ui,
     fontSize: 11,
-    fontWeight: '600',
+    color: colors.ember,
   },
   rateRetryText: {
-    color: '#38BDF8',
+    fontFamily: fonts.uiBold,
     fontSize: 11,
-    fontWeight: '800',
+    color: colors.jade,
   },
   refreshRow: {
     flexDirection: 'row',
@@ -729,52 +749,66 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   refreshButton: {
-    borderRadius: 11,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.6)',
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    minWidth: 138,
+    paddingVertical: 10,
+    minWidth: 140,
     alignItems: 'center',
+    ...shadows.card,
   },
   refreshButtonDisabled: {
     opacity: 0.4,
   },
   refreshButtonText: {
-    color: '#38BDF8',
-    fontSize: 12,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 11,
+    letterSpacing: 0.2,
+    color: colors.jade,
   },
   refreshMeta: {
     flex: 1,
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '600',
     textAlign: 'right',
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   refreshSummary: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    lineHeight: 17,
     marginBottom: 10,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.muted,
   },
   refreshErrorText: {
-    color: '#F87171',
-    fontSize: 12,
-    lineHeight: 17,
     marginBottom: 10,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.ember,
   },
   addCardsPrimaryButton: {
-    borderRadius: 14,
-    backgroundColor: '#38BDF8',
-    paddingVertical: 14,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: colors.jade,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 10,
+    ...shadows.button,
   },
   addCardsPrimaryButtonText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.uiBold,
+    fontSize: 14,
+    color: colors.onJade,
+  },
+  addCardsPrimaryButtonArrow: {
+    fontFamily: fonts.ui,
+    fontSize: 18,
+    color: colors.onJade,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -783,102 +817,103 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
     paddingVertical: 12,
     alignItems: 'center',
+    ...shadows.card,
   },
   actionButtonText: {
-    color: '#E2E8F0',
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.ink,
   },
   deleteButton: {
-    borderColor: 'rgba(248, 113, 113, 0.55)',
+    backgroundColor: colors.emberSoft,
   },
   deleteButtonText: {
-    color: '#F87171',
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.ember,
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   sectionTitle: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.uiBold,
+    fontSize: 10,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: colors.muted,
   },
   sectionMeta: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.ui,
+    fontSize: 10,
+    color: colors.muted,
   },
   actionErrorText: {
-    color: '#F87171',
-    fontSize: 12,
-    lineHeight: 17,
     marginBottom: 10,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.ember,
   },
   stateCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    padding: 18,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 20,
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    ...shadows.card,
   },
   stateText: {
-    color: '#94A3B8',
+    fontFamily: fonts.ui,
     fontSize: 13,
+    color: colors.muted,
   },
   errorText: {
-    color: '#F87171',
+    fontFamily: fonts.ui,
     fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
+    color: colors.ember,
   },
   retryButton: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderRadius: radius.sm,
+    backgroundColor: colors.jadeSoft,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 9,
     marginTop: 4,
   },
   retryButtonText: {
-    color: '#38BDF8',
+    fontFamily: fonts.uiBold,
     fontSize: 12,
-    fontWeight: '700',
+    color: colors.jade,
   },
   itemSeparator: {
-    height: 8,
+    height: 10,
   },
   emptyCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-    padding: 18,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 20,
+    ...shadows.card,
   },
   emptyTitle: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.display,
+    fontSize: 17,
     textAlign: 'center',
+    color: colors.ink,
   },
   emptyText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    lineHeight: 19,
     marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
     textAlign: 'center',
+    color: colors.muted,
   },
-});
+}));
