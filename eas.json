@@ -3,14 +3,17 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "android": { "buildType": "apk" }
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "android": { "buildType": "apk" }
     },
     "production": {
-      "environment": "production"
+      "environment": "production",
+      "android": { "buildType": "app-bundle" }
     }
   }
 }

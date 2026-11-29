@@ -57,6 +57,17 @@
         }
       ],
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "34c9ef0f-3b7f-49f0-bd8a-dd0b33c4dc6b"
+      }
+    },
+    "owner": "lucasbeneti"
   }
 }
