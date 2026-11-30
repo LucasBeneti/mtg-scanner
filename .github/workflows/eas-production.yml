@@ -1,0 +1,56 @@
+name: EAS production build
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Optional build message
+        required: false
+        default: Manual production build
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-production-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Trigger Android production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Create this token in Expo account settings and add it as a GitHub secret.
+    # The workflow only triggers a build; EAS performs it in the cloud.
+    env:
+      BUILD_MESSAGE: ${{ inputs.message }} · ${{ github.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Expo and EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Trigger EAS build
+        run: |
+          eas build \
+            --platform android \
+            --profile production \
+            --non-interactive \
+            --no-wait \
+            --message "$BUILD_MESSAGE"

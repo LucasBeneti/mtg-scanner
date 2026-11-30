@@ -1,4 +1,5 @@
 {
+  "cli": { "appVersionSource": "remote" },
   "build": {
     "development": {
       "developmentClient": true,
@@ -13,6 +14,7 @@
     },
     "production": {
       "environment": "production",
+      "autoIncrement": true,
       "android": { "buildType": "app-bundle" }
     }
   }
