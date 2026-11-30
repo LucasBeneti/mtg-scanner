@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import {
   Camera,
   CommonResolutions,
@@ -27,8 +28,11 @@ import {
   getCardPeekHeight,
 } from '../components/CardResultSheet';
 import { ManualFallbackModal } from '../components/ManualFallbackModal';
+import { PressableScale } from '../components/motion/PressableScale';
+import { useHaptics } from '../hooks/useHaptics';
 import { useScannerAnalytics } from '../hooks/useScannerAnalytics';
 import { track } from '../services/analytics';
+import { durations } from '../theme/motion';
 import { normalizeCollectorNumber } from '../services/collectorParser';
 import {
   rankCandidates,
@@ -110,7 +114,8 @@ interface CapturedPhoto {
 /** Motivos de falha que o app reporta (parser + validação de sigla). */
 type ShotFailureReason = LadderRejectReason | 'unknown_set';
 
-interface ShotDebugSnapshot {  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
+interface ShotDebugSnapshot {
+  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
   photoUri: string;
   croppedUri: string;
   rawText: string;
@@ -153,7 +158,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
     );
   });
 }
-
 
 interface ExistingItemsState {
   listId: number;
@@ -258,8 +262,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
   const [shotState, setShotState] = useState<ShotState>('idle');
   const [shotError, setShotError] = useState<string | null>(null);
-  const [debugSnapshot, setDebugSnapshot] =
-    useState<ShotDebugSnapshot | null>(null);
+  const [debugSnapshot, setDebugSnapshot] = useState<ShotDebugSnapshot | null>(
+    null,
+  );
   const [confirmedCardInfo, setConfirmedCardInfo] =
     useState<ParsedCollectorInfo | null>(null);
 
@@ -272,7 +277,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const [manualPrefill, setManualPrefill] = useState<string | null>(null);
   const [corpusCount, setCorpusCount] = useState(0);
   const [corpusTruth, setCorpusTruth] = useState('');
-  const [replaySummary, setReplaySummary] = useState<ReplaySummary | null>(null);
+  const [replaySummary, setReplaySummary] = useState<ReplaySummary | null>(
+    null,
+  );
   const [corpusBusy, setCorpusBusy] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [activeList, setActiveList] = useState<CardList | null>(null);
@@ -281,6 +288,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     null,
   );
   const [addedToast, setAddedToast] = useState<AddedToastState | null>(null);
+
+  const haptics = useHaptics();
 
   const lastCropUriRef = useRef<string | null>(null);
   const lastPhotoUriRef = useRef<string | null>(null);
@@ -472,7 +481,12 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               setCode,
               collectorNumber,
             }))
-          : [{ setCode: parsed.setCode, collectorNumber: parsed.collectorNumber }];
+          : [
+              {
+                setCode: parsed.setCode,
+                collectorNumber: parsed.collectorNumber,
+              },
+            ];
 
       let candidateRank: number | null = null;
 
@@ -510,9 +524,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           finish_count: getAvailableFinishes(card).length,
           candidate_rank: candidateRank,
           candidates_tried: candidates.length,
-          set_repaired: hit
-            ? hit.candidate.setCode !== parsed.setCode
-            : false,
+          set_repaired: hit ? hit.candidate.setCode !== parsed.setCode : false,
         });
         track('card sheet expanded', {
           source,
@@ -622,13 +634,14 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       });
 
       setSheetExpanded(false);
+      haptics.success();
       setAddedToast({
         message: t('scanner.addedToast', { count: quantity }),
         listId: activeList.id,
         listName: activeList.name,
       });
     },
-    [activeList, existingItems, lastReadResult, recordCardAdded, t],
+    [activeList, existingItems, haptics, lastReadResult, recordCardAdded, t],
   );
 
   const handleViewAddedList = () => {
@@ -1004,9 +1017,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       await refreshCorpusCount();
     } catch (error) {
       setShotError(
-        error instanceof Error
-          ? error.message
-          : t('scanner.corpusSaveFailed'),
+        error instanceof Error ? error.message : t('scanner.corpusSaveFailed'),
       );
     } finally {
       setCorpusBusy(false);
@@ -1120,49 +1131,61 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
       {/* Modo lista: indica para qual lista as próximas cartas serão adicionadas */}
       {activeList ? (
-        <View
+        <Animated.View
           style={[styles.listModeBar, { top: listModeHeaderTop }]}
           pointerEvents='none'
+          entering={FadeInDown.duration(durations.base)}
+          exiting={FadeOutDown.duration(durations.fast)}
         >
           <Text style={styles.listModeLabel}>{t('scanner.addingTo')}</Text>
           <Text style={styles.listModeName} numberOfLines={1}>
             {activeList.name}
           </Text>
-        </View>
+        </Animated.View>
       ) : listModeError ? (
-        <View
+        <Animated.View
           style={[
             styles.listModeBar,
             styles.listModeErrorBar,
             { top: listModeHeaderTop },
           ]}
           pointerEvents='none'
+          entering={FadeInDown.duration(durations.base)}
+          exiting={FadeOutDown.duration(durations.fast)}
         >
           <Text style={styles.listModeErrorText}>{listModeError}</Text>
-        </View>
+        </Animated.View>
       ) : null}
 
       {/* Toast de carregamento ao buscar na Scryfall */}
       {isFetchingScryfall ? (
-        <View style={[styles.fetchingToast, { top: statusToastTop }]}>
+        <Animated.View
+          style={[styles.fetchingToast, { top: statusToastTop }]}
+          entering={FadeInDown.duration(durations.base)}
+          exiting={FadeOutDown.duration(durations.fast)}
+        >
           <ActivityIndicator size='small' color={colors.jadeLight} />
           <Text style={styles.fetchingToastText}>
             {t('scanner.fetching', {
               code: `${confirmedCardInfo?.setCode.toUpperCase() ?? ''} #${confirmedCardInfo?.collectorNumber ?? ''}`,
             })}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
 
       {addedToast ? (
-        <View style={[styles.addedToast, { top: statusToastTop }]}>
+        <Animated.View
+          style={[styles.addedToast, { top: statusToastTop }]}
+          entering={FadeInDown.duration(durations.base)}
+          exiting={FadeOutDown.duration(durations.fast)}
+        >
           <View style={styles.addedToastInfo}>
             <Text style={styles.addedToastTitle}>{addedToast.message}</Text>
             <Text style={styles.addedToastSubtitle} numberOfLines={1}>
               {addedToast.listName}
             </Text>
           </View>
-          <Pressable
+          <PressableScale
             style={styles.addedToastAction}
             onPress={handleViewAddedList}
             accessibilityRole='button'
@@ -1171,8 +1194,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             <Text style={styles.addedToastActionText}>
               {t('scanner.viewList')}
             </Text>
-          </Pressable>
-        </View>
+          </PressableScale>
+        </Animated.View>
       ) : null}
 
       {/* Painel de Debug opcional (foto + recortes + OCR + parser) */}
@@ -1293,9 +1316,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                         score: Math.round(debugSnapshot.blurScore),
                       })
                     : '') +
-                  (debugSnapshot.recaptured
-                    ? t('scanner.debugRecaptured')
-                    : '')
+                  (debugSnapshot.recaptured ? t('scanner.debugRecaptured') : '')
                 : '—'}
             </Text>
           </View>
@@ -1411,7 +1432,10 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       <View style={[styles.bottomBar, { bottom: bottomBarBottom }]}>
         <View style={styles.controlColumn}>
           <Pressable
-            style={[styles.controlButton, torchOn && styles.controlButtonActive]}
+            style={[
+              styles.controlButton,
+              torchOn && styles.controlButtonActive,
+            ]}
             onPress={toggleTorch}
             disabled={!isCameraActive}
             accessibilityRole='button'
@@ -1430,7 +1454,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </View>
 
         <View style={styles.shutterColumn}>
-          <Pressable
+          <PressableScale
             style={[
               styles.shotButton,
               (!canShoot || isShooting) && styles.shotButtonDisabled,
@@ -1447,7 +1471,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                 <View style={styles.shotButtonCore} />
               </View>
             )}
-          </Pressable>
+          </PressableScale>
           <Text style={styles.shotLabel}>{t('scanner.readCard')}</Text>
         </View>
 
@@ -1480,7 +1504,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       {/* Modal de Fallback Manual */}
       {manualModalVisible ? (
         <ManualFallbackModal
-          visible
           reasonMessage={scryfallError}
           initialValue={manualPrefill}
           onClose={() => setManualModalVisible(false)}

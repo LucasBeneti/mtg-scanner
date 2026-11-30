@@ -2,21 +2,23 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ListNameModal } from '../components/list/ListNameModal';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
+import { PressableScale } from '../components/motion/PressableScale';
 import { useListSummaries } from '../hooks/useListSummaries';
 import { useAppT } from '../i18n/useAppT';
 import { track } from '../services/analytics';
 import { createList } from '../services/listsRepository';
 import { makeStyles } from '../theme/makeStyles';
+import { durations } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { ListSummary } from '../types/list';
@@ -94,15 +96,15 @@ export function HomeScreen() {
               <Text style={styles.sealText}>M</Text>
             </View>
             <Text style={styles.brandText}>MTG SCANNER</Text>
-            <Pressable
-              style={styles.brandActionButton}
+            <PressableScale
+              wrapperStyle={styles.brandActionButton}
               onPress={openPreferences}
               hitSlop={8}
               accessibilityRole='button'
               accessibilityLabel={t('a11y.openPreferences')}
             >
               <Text style={styles.brandAction}>{t('home.settingsShort')}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
 
           <Text style={styles.title}>{t('home.title')}</Text>
@@ -110,24 +112,18 @@ export function HomeScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.primaryButtonPressed,
-            ]}
+          <PressableScale
+            style={styles.primaryButton}
             onPress={() => setIsCreateModalOpen(true)}
             accessibilityRole='button'
             accessibilityLabel={t('a11y.createNewList')}
           >
             <Text style={styles.primaryButtonText}>{t('home.newList')}</Text>
             <Text style={styles.primaryButtonArrow}>→</Text>
-          </Pressable>
+          </PressableScale>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              pressed && styles.secondaryButtonPressed,
-            ]}
+          <PressableScale
+            style={styles.secondaryButton}
             onPress={openScanner}
             accessibilityRole='button'
             accessibilityLabel={t('a11y.scanWithoutList')}
@@ -141,20 +137,20 @@ export function HomeScreen() {
               </Text>
             </View>
             <Text style={styles.secondaryArrow}>→</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t('home.recentLists')}</Text>
           {summaries.length > 0 ? (
-            <Pressable
+            <PressableScale
               onPress={() => router.push('/lists')}
               accessibilityRole='button'
               accessibilityLabel={t('a11y.viewAllLists')}
               hitSlop={8}
             >
               <Text style={styles.sectionLink}>{t('home.viewAll')}</Text>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
 
@@ -166,13 +162,13 @@ export function HomeScreen() {
         ) : error ? (
           <View style={styles.stateCard}>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable
+            <PressableScale
               style={styles.retryButton}
               onPress={() => void reload()}
               accessibilityRole='button'
             >
               <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         ) : summaries.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -180,7 +176,10 @@ export function HomeScreen() {
             <Text style={styles.emptyText}>{t('home.emptyText')}</Text>
           </View>
         ) : (
-          <View style={styles.listStack}>
+          <Animated.View
+            style={styles.listStack}
+            entering={FadeIn.duration(durations.base)}
+          >
             {summaries.map((summary, index) => (
               <ListPreviewCard
                 key={summary.id}
@@ -189,11 +188,11 @@ export function HomeScreen() {
                 onPress={() => openList(summary)}
               />
             ))}
-          </View>
+          </Animated.View>
         )}
 
         <View style={styles.footer}>
-          <Pressable
+          <PressableScale
             style={styles.footerRow}
             onPress={openAbout}
             accessibilityRole='button'
@@ -201,12 +200,10 @@ export function HomeScreen() {
           >
             <View style={styles.footerInfo}>
               <Text style={styles.footerTitle}>{t('home.aboutTitle')}</Text>
-              <Text style={styles.footerHint}>
-                {t('home.aboutHint')}
-              </Text>
+              <Text style={styles.footerHint}>{t('home.aboutHint')}</Text>
             </View>
             <Text style={styles.footerArrow}>→</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </ScrollView>
 
@@ -303,9 +300,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     justifyContent: 'space-between',
     ...shadows.button,
   },
-  primaryButtonPressed: {
-    backgroundColor: colors.jadePressed,
-  },
   primaryButtonText: {
     fontFamily: fonts.uiBold,
     fontSize: 14,
@@ -326,9 +320,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     alignItems: 'center',
     gap: 12,
     ...shadows.card,
-  },
-  secondaryButtonPressed: {
-    opacity: 0.88,
   },
   secondaryInfo: {
     flex: 1,

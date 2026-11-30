@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAppT } from '../../i18n/useAppT';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated';
 import { useMoney } from '../../hooks/useMoney';
 import { getCardImageSourceFromUri } from '../../services/scryfall';
 import { makeStyles } from '../../theme/makeStyles';
+import { durations, pressSpring } from '../../theme/motion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
+import { PressableScale } from '../motion/PressableScale';
 import type { CardListItem } from '../../types/list';
 import { getEffectiveUnitPriceUsdCents } from '../../utils/listPrice';
 
@@ -66,8 +69,32 @@ export const ListItemRow = React.memo(function ListItemRow({
   const showNoCurrent =
     !hasOverride && currentPrice == null && entryPrice != null;
 
+  // Pulso sutil (1 → 1.15 → 1) quando a quantidade muda; pula a montagem.
+  const quantityScale = useSharedValue(1);
+  const isFirstQuantityRender = useRef(true);
+  useEffect(() => {
+    if (isFirstQuantityRender.current) {
+      isFirstQuantityRender.current = false;
+      return;
+    }
+
+    quantityScale.set(
+      withSequence(
+        withSpring(1.15, { damping: 18, stiffness: 320 }),
+        withSpring(1, pressSpring),
+      ),
+    );
+  }, [item.quantity, quantityScale]);
+  const quantityAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: quantityScale.value }],
+  }));
+
   return (
-    <View style={[styles.card, isPending && styles.cardPending]}>
+    <Animated.View
+      style={[styles.card, isPending && styles.cardPending]}
+      entering={FadeInDown.duration(durations.base)}
+      exiting={FadeOutDown.duration(durations.fast)}
+    >
       <View style={styles.topRow}>
         {imageSource && !imageFailed ? (
           <Image
@@ -115,9 +142,7 @@ export const ListItemRow = React.memo(function ListItemRow({
                 accessible
                 accessibilityLabel={t('a11y.hasNote')}
               >
-                <Text style={styles.noteBadgeText}>
-                  {t('lists.noteBadge')}
-                </Text>
+                <Text style={styles.noteBadgeText}>{t('lists.noteBadge')}</Text>
               </View>
             ) : null}
           </View>
@@ -129,13 +154,11 @@ export const ListItemRow = React.memo(function ListItemRow({
           ) : null}
 
           {showNoCurrent ? (
-            <Text style={styles.entryPrice}>
-              {t('lists.noCurrentPrice')}
-            </Text>
+            <Text style={styles.entryPrice}>{t('lists.noCurrentPrice')}</Text>
           ) : null}
         </View>
 
-        <Pressable
+        <PressableScale
           style={styles.priceChip}
           onPress={() => onEditPrice(item.id)}
           accessibilityRole='button'
@@ -149,12 +172,12 @@ export const ListItemRow = React.memo(function ListItemRow({
             ) : null}
           </Text>
           <Text style={styles.priceChipIcon}>✎</Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.footer}>
         <View style={styles.stepper}>
-          <Pressable
+          <PressableScale
             style={[
               styles.stepperButton,
               (item.quantity <= 1 || isPending) && styles.stepperButtonDisabled,
@@ -166,11 +189,13 @@ export const ListItemRow = React.memo(function ListItemRow({
             hitSlop={6}
           >
             <Text style={styles.stepperButtonText}>−</Text>
-          </Pressable>
+          </PressableScale>
 
-          <Text style={styles.quantityValue}>{item.quantity}</Text>
+          <Animated.Text style={[styles.quantityValue, quantityAnimatedStyle]}>
+            {item.quantity}
+          </Animated.Text>
 
-          <Pressable
+          <PressableScale
             style={[
               styles.stepperButton,
               isPending && styles.stepperButtonDisabled,
@@ -182,7 +207,7 @@ export const ListItemRow = React.memo(function ListItemRow({
             hitSlop={6}
           >
             <Text style={styles.stepperButtonText}>+</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={styles.totalBox}>
@@ -193,7 +218,7 @@ export const ListItemRow = React.memo(function ListItemRow({
         {isPending ? (
           <ActivityIndicator size='small' color={colors.jade} />
         ) : (
-          <Pressable
+          <PressableScale
             style={styles.removeButton}
             onPress={() => onRemove(item.id)}
             accessibilityRole='button'
@@ -201,10 +226,10 @@ export const ListItemRow = React.memo(function ListItemRow({
             hitSlop={6}
           >
             <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
-          </Pressable>
+          </PressableScale>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 });
 

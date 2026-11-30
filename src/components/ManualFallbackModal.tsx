@@ -1,24 +1,16 @@
 import React, { useState } from 'react';
 import { useAppT } from '../i18n/useAppT';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, TextInput, View } from 'react-native';
 import { track } from '../services/analytics';
 import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
+import { AnimatedModal } from './motion/AnimatedModal';
+import { PressableScale } from './motion/PressableScale';
 import { parseManualInput } from '../services/collectorParser';
 import type { ParsedCollectorInfo } from '../types/card';
 
 interface ManualFallbackModalProps {
-  visible: boolean;
   reasonMessage?: string | null;
   /** Código lido pelo OCR, pré-preenchido para o usuário só corrigir. */
   initialValue?: string | null;
@@ -27,13 +19,11 @@ interface ManualFallbackModalProps {
 }
 
 export function ManualFallbackModal({
-  visible,
   reasonMessage,
   initialValue = null,
   onClose,
   onSubmit,
 }: ManualFallbackModalProps) {
-  const insets = useSafeAreaInsets();
   const t = useAppT();
   // O pai remonta o modal a cada abertura, então o estado nasce com o código
   // lido: corrigir uma letra é bem mais rápido do que digitar tudo de novo.
@@ -56,76 +46,61 @@ export function ManualFallbackModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType='fade'
-      transparent={true}
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        style={[
-          styles.backdrop,
-          {
-            paddingTop: Math.max(insets.top, 16) + 8,
-            paddingBottom: Math.max(insets.bottom, 16) + 8,
-          },
-        ]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.card}>
-          <Text style={styles.title}>{t('manual.title')}</Text>
+    <AnimatedModal avoidKeyboard closeOnBackdropPress={false} onClose={onClose}>
+      <View style={styles.card}>
+        <Text style={styles.title}>{t('manual.title')}</Text>
 
-          <View style={styles.reasonBox}>
-            <Text style={styles.reasonTitle}>{t('manual.whyTitle')}</Text>
-            <Text style={styles.reasonText}>
-              {reasonMessage ?? t('manual.whyDefault')}
-            </Text>
-          </View>
-
-          <Text style={styles.inputLabel}>{t('manual.inputLabel')}</Text>
-          <TextInput
-            style={styles.input}
-            value={inputValue}
-            onChangeText={(text) => {
-              setInputValue(text);
-              if (validationError) setValidationError(null);
-            }}
-            placeholder={t('manual.placeholder')}
-            placeholderTextColor={colors.muted}
-            autoCapitalize='characters'
-            autoCorrect={false}
-            autoFocus={true}
-            onSubmitEditing={handleConfirm}
-          />
-
-          {validationError ? (
-            <Text style={styles.errorText}>{validationError}</Text>
-          ) : null}
-
-          <View style={styles.actionsRow}>
-            <Pressable style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.cancelButtonText}>
-                {t('manual.backToCamera')}
-              </Text>
-            </Pressable>
-            <Pressable style={styles.submitButton} onPress={handleConfirm}>
-              <Text style={styles.submitButtonText}>{t('manual.lookup')}</Text>
-            </Pressable>
-          </View>
+        <View style={styles.reasonBox}>
+          <Text style={styles.reasonTitle}>{t('manual.whyTitle')}</Text>
+          <Text style={styles.reasonText}>
+            {reasonMessage ?? t('manual.whyDefault')}
+          </Text>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+
+        <Text style={styles.inputLabel}>{t('manual.inputLabel')}</Text>
+        <TextInput
+          style={styles.input}
+          value={inputValue}
+          onChangeText={(text) => {
+            setInputValue(text);
+            if (validationError) setValidationError(null);
+          }}
+          placeholder={t('manual.placeholder')}
+          placeholderTextColor={colors.muted}
+          autoCapitalize='characters'
+          autoCorrect={false}
+          autoFocus={true}
+          onSubmitEditing={handleConfirm}
+        />
+
+        {validationError ? (
+          <Text style={styles.errorText}>{validationError}</Text>
+        ) : null}
+
+        <View style={styles.actionsRow}>
+          <PressableScale
+            wrapperStyle={styles.buttonFlex}
+            style={styles.cancelButton}
+            onPress={onClose}
+          >
+            <Text style={styles.cancelButtonText}>
+              {t('manual.backToCamera')}
+            </Text>
+          </PressableScale>
+          <PressableScale
+            wrapperStyle={styles.buttonFlex}
+            style={styles.submitButton}
+            onPress={handleConfirm}
+          >
+            <Text style={styles.submitButtonText}>{t('manual.lookup')}</Text>
+          </PressableScale>
+        </View>
+      </View>
+    </AnimatedModal>
   );
 }
 
 const useStyles = makeStyles(({ colors, shadows }) => ({
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
   card: {
     width: '100%',
     backgroundColor: colors.surface,
@@ -188,8 +163,10 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     gap: 10,
     marginTop: 20,
   },
-  cancelButton: {
+  buttonFlex: {
     flex: 1,
+  },
+  cancelButton: {
     paddingVertical: 13,
     borderRadius: radius.md,
     backgroundColor: colors.ash,
@@ -201,7 +178,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     color: colors.ink,
   },
   submitButton: {
-    flex: 1,
     paddingVertical: 13,
     borderRadius: radius.md,
     backgroundColor: colors.jade,

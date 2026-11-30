@@ -1,18 +1,12 @@
 import React, { useState } from 'react';
 import { useAppT } from '../../i18n/useAppT';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { describeError } from '../../i18n/describeError';
 import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
+import { AnimatedModal } from '../motion/AnimatedModal';
+import { PressableScale } from '../motion/PressableScale';
 
 interface ConfirmDialogProps {
   title: string;
@@ -33,7 +27,6 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
-  const insets = useSafeAreaInsets();
   const t = useAppT();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { colors } = useTheme();
@@ -55,91 +48,63 @@ export function ConfirmDialog({
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType='fade'
-      onRequestClose={() => {
-        if (!isSubmitting) onCancel();
-      }}
-    >
-      <View
-        style={[
-          styles.backdrop,
-          {
-            paddingTop: insets.top + 16,
-            paddingBottom: insets.bottom + 16,
-          },
-        ]}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onCancel}
-          disabled={isSubmitting}
-          accessible={false}
-        />
+    <AnimatedModal canClose={!isSubmitting} onClose={onCancel}>
+      <View style={styles.card}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.message}>{message}</Text>
 
-        <View style={styles.card}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
+        {errorMessage ? (
+          <Text style={styles.errorText}>{errorMessage}</Text>
+        ) : null}
 
-          {errorMessage ? (
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          ) : null}
+        <View style={styles.actionsRow}>
+          <PressableScale
+            wrapperStyle={styles.buttonFlex}
+            style={[styles.button, styles.cancelButton]}
+            onPress={onCancel}
+            disabled={isSubmitting}
+            accessibilityRole='button'
+          >
+            <Text style={styles.cancelButtonText}>
+              {cancelLabel ?? t('common.cancel')}
+            </Text>
+          </PressableScale>
 
-          <View style={styles.actionsRow}>
-            <Pressable
-              style={[styles.button, styles.cancelButton]}
-              onPress={onCancel}
-              disabled={isSubmitting}
-              accessibilityRole='button'
-            >
-              <Text style={styles.cancelButtonText}>
-                {cancelLabel ?? t('common.cancel')}
+          <PressableScale
+            wrapperStyle={styles.buttonFlex}
+            style={[
+              styles.button,
+              destructive ? styles.destructiveButton : styles.confirmButton,
+            ]}
+            onPress={() => void handleConfirm()}
+            disabled={isSubmitting}
+            accessibilityRole='button'
+            accessibilityState={{ disabled: isSubmitting }}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator
+                size='small'
+                color={destructive ? colors.onEmber : colors.onJade}
+              />
+            ) : (
+              <Text
+                style={
+                  destructive
+                    ? styles.destructiveButtonText
+                    : styles.confirmButtonText
+                }
+              >
+                {confirmLabel ?? t('common.confirm')}
               </Text>
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.button,
-                destructive ? styles.destructiveButton : styles.confirmButton,
-              ]}
-              onPress={() => void handleConfirm()}
-              disabled={isSubmitting}
-              accessibilityRole='button'
-              accessibilityState={{ disabled: isSubmitting }}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator
-                  size='small'
-                  color={destructive ? colors.onEmber : colors.onJade}
-                />
-              ) : (
-                <Text
-                  style={
-                    destructive
-                      ? styles.destructiveButtonText
-                      : styles.confirmButtonText
-                  }
-                >
-                  {confirmLabel ?? t('common.confirm')}
-                </Text>
-              )}
-            </Pressable>
-          </View>
+            )}
+          </PressableScale>
         </View>
       </View>
-    </Modal>
+    </AnimatedModal>
   );
 }
 
 const useStyles = makeStyles(({ colors, shadows }) => ({
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
   card: {
     width: '100%',
     maxWidth: 420,
@@ -174,8 +139,10 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     gap: 10,
     marginTop: 20,
   },
-  button: {
+  buttonFlex: {
     flex: 1,
+  },
+  button: {
     minHeight: 48,
     borderRadius: radius.md,
     alignItems: 'center',

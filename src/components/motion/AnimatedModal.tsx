@@ -29,6 +29,8 @@ interface AnimatedModalProps {
   closeOnBackdropPress?: boolean;
   /** Envolve o conteúdo em KeyboardAvoidingView (modais com input). */
   avoidKeyboard?: boolean;
+  /** Bloqueia fechamento (ex.: enquanto salva). Default true. */
+  canClose?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
@@ -43,6 +45,7 @@ export function AnimatedModal({
   onClose,
   closeOnBackdropPress = true,
   avoidKeyboard = false,
+  canClose = true,
   contentStyle,
   children,
 }: AnimatedModalProps) {
@@ -56,7 +59,7 @@ export function AnimatedModal({
   }, [progress]);
 
   const requestClose = useCallback(() => {
-    if (isExiting) return;
+    if (isExiting || !canClose) return;
 
     setIsExiting(true);
     if (avoidKeyboard && Keyboard.isVisible()) {
@@ -70,7 +73,7 @@ export function AnimatedModal({
         }
       }),
     );
-  }, [avoidKeyboard, isExiting, onClose, progress]);
+  }, [avoidKeyboard, canClose, isExiting, onClose, progress]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: progress.value,

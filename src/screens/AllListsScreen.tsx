@@ -1,19 +1,16 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
+import { PressableScale } from '../components/motion/PressableScale';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { useListSummaries } from '../hooks/useListSummaries';
 import { useAppT } from '../i18n/useAppT';
 import { track } from '../services/analytics';
 import { makeStyles } from '../theme/makeStyles';
+import { durations } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { ListSummary } from '../types/list';
@@ -62,14 +59,14 @@ export function AllListsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable
+        <PressableScale
           style={styles.backButton}
           onPress={handleGoBack}
           accessibilityRole='button'
           accessibilityLabel={t('a11y.backToHome')}
         >
           <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
-        </Pressable>
+        </PressableScale>
 
         <Text style={styles.title}>{t('lists.allTitle')}</Text>
         <Text style={styles.subtitle}>
@@ -84,13 +81,13 @@ export function AllListsScreen() {
         ) : error ? (
           <View style={styles.stateCard}>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable
+            <PressableScale
               style={styles.retryButton}
               onPress={() => void reload()}
               accessibilityRole='button'
             >
               <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         ) : summaries.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -98,7 +95,10 @@ export function AllListsScreen() {
             <Text style={styles.emptyText}>{t('lists.emptyText')}</Text>
           </View>
         ) : (
-          <View style={styles.listStack}>
+          <Animated.View
+            style={styles.listStack}
+            entering={FadeIn.duration(durations.base)}
+          >
             {summaries.map((summary, index) => (
               <ListPreviewCard
                 key={summary.id}
@@ -107,7 +107,7 @@ export function AllListsScreen() {
                 onPress={() => openList(summary)}
               />
             ))}
-          </View>
+          </Animated.View>
         )}
       </ScrollView>
     </View>

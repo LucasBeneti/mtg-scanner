@@ -3,7 +3,6 @@ import React, { useCallback, useState } from 'react';
 import { useAppT } from '../i18n/useAppT';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   ScrollView,
   Text,
@@ -12,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { CurrencyToggle } from '../components/CurrencyToggle';
+import { PressableScale } from '../components/motion/PressableScale';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ConfirmDialog } from '../components/list/ConfirmDialog';
 import { ListItemRow } from '../components/list/ListItemRow';
@@ -305,14 +305,14 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <Pressable
+          <PressableScale
             style={styles.backButton}
             onPress={handleGoBack}
             accessibilityRole='button'
             accessibilityLabel={t('a11y.back')}
           >
             <Text style={styles.backButtonText}>{t('common.backChevron')}</Text>
-          </Pressable>
+          </PressableScale>
 
           {isLoading ? (
             <View style={styles.stateCard}>
@@ -322,13 +322,13 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
           ) : error ? (
             <View style={styles.stateCard}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable
+              <PressableScale
                 style={styles.retryButton}
                 onPress={() => void reload()}
                 accessibilityRole='button'
               >
                 <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
-              </Pressable>
+              </PressableScale>
             </View>
           ) : (
             <View style={styles.stateCard}>
@@ -342,13 +342,13 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                   ? t('lists.invalidText')
                   : t('lists.notFoundText')}
               </Text>
-              <Pressable
+              <PressableScale
                 style={styles.retryButton}
                 onPress={handleGoBack}
                 accessibilityRole='button'
               >
                 <Text style={styles.retryButtonText}>{t('common.back')}</Text>
-              </Pressable>
+              </PressableScale>
             </View>
           )}
         </ScrollView>
@@ -360,7 +360,8 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     <View style={styles.container}>
       <ThemedStatusBar />
 
-      <FlatList
+      <Animated.FlatList
+        entering={FadeIn.duration(durations.base)}
         data={detail.items}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
@@ -376,7 +377,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
         ListHeaderComponent={
           <View>
-            <Pressable
+            <PressableScale
               style={styles.backButton}
               onPress={handleGoBack}
               accessibilityRole='button'
@@ -385,7 +386,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
               <Text style={styles.backButtonText}>
                 {t('common.backChevron')}
               </Text>
-            </Pressable>
+            </PressableScale>
 
             <Text style={styles.title}>{detail.name}</Text>
             <Text style={styles.subtitle}>{countLabel}</Text>

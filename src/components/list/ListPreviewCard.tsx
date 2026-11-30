@@ -1,9 +1,10 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useAppT } from '../../i18n/useAppT';
 import { useMoney } from '../../hooks/useMoney';
 import { makeStyles } from '../../theme/makeStyles';
 import { fonts, radius } from '../../theme/tokens';
+import { PressableScale } from '../motion/PressableScale';
 import type { ListSummary } from '../../types/list';
 
 interface ListPreviewCardProps {
@@ -22,8 +23,8 @@ export function ListPreviewCard({
   const styles = useStyles();
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    <PressableScale
+      style={styles.card}
       onPress={onPress}
       accessibilityRole='button'
       accessibilityLabel={t('a11y.openList', { name: summary.name })}
@@ -47,7 +48,7 @@ export function ListPreviewCard({
       </View>
 
       <Text style={styles.chevron}>›</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -61,9 +62,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     paddingHorizontal: 16,
     paddingVertical: 15,
     ...shadows.card,
-  },
-  cardPressed: {
-    opacity: 0.88,
   },
   index: {
     width: 24,

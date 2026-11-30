@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useAppT } from '../../i18n/useAppT';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { makeStyles } from '../../theme/makeStyles';
 import { describeError } from '../../i18n/describeError';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
+import { PressableScale } from '../motion/PressableScale';
 
 interface AddToListSectionProps {
   listName: string;
@@ -86,7 +87,7 @@ export function AddToListSection({
         <Text style={styles.quantityLabel}>{t('addToList.quantity')}</Text>
 
         <View style={styles.stepper}>
-          <Pressable
+          <PressableScale
             style={[
               styles.stepperButton,
               (quantity === 1 || isSubmitting) && styles.stepperButtonDisabled,
@@ -98,11 +99,11 @@ export function AddToListSection({
             hitSlop={8}
           >
             <Text style={styles.stepperButtonText}>−</Text>
-          </Pressable>
+          </PressableScale>
 
           <Text style={styles.quantityValue}>{quantity}</Text>
 
-          <Pressable
+          <PressableScale
             style={[
               styles.stepperButton,
               (quantity === MAX_QUANTITY || isSubmitting) &&
@@ -115,7 +116,7 @@ export function AddToListSection({
             hitSlop={8}
           >
             <Text style={styles.stepperButtonText}>+</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 
@@ -124,7 +125,8 @@ export function AddToListSection({
       ) : null}
 
       <View style={styles.actionsRow}>
-        <Pressable
+        <PressableScale
+          wrapperStyle={styles.actionFlex}
           style={styles.addButton}
           onPress={() => void handleAdd()}
           disabled={isSubmitting}
@@ -137,16 +139,17 @@ export function AddToListSection({
           ) : (
             <Text style={styles.addButtonText}>{t('common.add')}</Text>
           )}
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
+        <PressableScale
+          wrapperStyle={styles.actionFlex}
           style={styles.skipButton}
           onPress={handleSkip}
           disabled={isSubmitting}
           accessibilityRole='button'
         >
           <Text style={styles.skipButtonText}>{t('common.skip')}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );
@@ -248,8 +251,10 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     gap: 10,
     marginTop: 14,
   },
-  addButton: {
+  actionFlex: {
     flex: 1,
+  },
+  addButton: {
     minHeight: 46,
     borderRadius: radius.md,
     backgroundColor: colors.jade,
@@ -263,7 +268,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     color: colors.onJade,
   },
   skipButton: {
-    flex: 1,
     minHeight: 46,
     borderRadius: radius.md,
     backgroundColor: colors.surface,

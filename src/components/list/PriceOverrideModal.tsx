@@ -2,17 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { useAppT } from '../../i18n/useAppT';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { describeError } from '../../i18n/describeError';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { useFxRate } from '../../hooks/useFxRate';
@@ -20,6 +14,8 @@ import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
 import { useMoney } from '../../hooks/useMoney';
+import { AnimatedModal } from '../motion/AnimatedModal';
+import { PressableScale } from '../motion/PressableScale';
 import type { CardListItem } from '../../types/list';
 import type { Currency } from '../../types/currency';
 import { formatShortDate } from '../../utils/datetime';
@@ -44,7 +40,6 @@ export function PriceOverrideModal({
   onSubmit,
   onRequestRemove,
 }: PriceOverrideModalProps) {
-  const insets = useSafeAreaInsets();
   const t = useAppT();
   const { locale } = useLocale();
   const fx = useFxRate();
@@ -112,213 +107,171 @@ export function PriceOverrideModal({
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType='fade'
-      onRequestClose={() => {
-        if (!isSubmitting) onClose();
-      }}
-    >
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View
-          style={[
-            styles.backdrop,
-            {
-              paddingTop: insets.top + 16,
-              paddingBottom: insets.bottom + 16,
-            },
-          ]}
+    <AnimatedModal avoidKeyboard canClose={!isSubmitting} onClose={onClose}>
+      <View style={styles.card}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps='handled'
         >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={onClose}
-            disabled={isSubmitting}
-            accessible={false}
-          />
+          <Text style={styles.title}>{t('priceOverride.title')}</Text>
+          <Text style={styles.cardName} numberOfLines={2}>
+            {displayName}
+          </Text>
+          <Text style={styles.cardMeta}>
+            {item.setCode.toUpperCase()} #{item.collectorNumber} ·{' '}
+            {t(`finish.${item.finish}`)}
+          </Text>
 
-          <View style={styles.card}>
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps='handled'
-            >
-              <Text style={styles.title}>{t('priceOverride.title')}</Text>
-              <Text style={styles.cardName} numberOfLines={2}>
-                {displayName}
+          <View style={styles.referenceBox}>
+            <View style={styles.referenceRow}>
+              <Text style={styles.referenceLabel}>
+                {t('priceOverride.market')}
               </Text>
-              <Text style={styles.cardMeta}>
-                {item.setCode.toUpperCase()} #{item.collectorNumber} ·{' '}
-                {t(`finish.${item.finish}`)}
+              <Text style={styles.referenceValue}>
+                {item.currentPriceUsdCents == null
+                  ? t('common.noPrice')
+                  : `${format(item.currentPriceUsdCents)} ${t('common.perUnit')}`}
               </Text>
+            </View>
 
-              <View style={styles.referenceBox}>
-                <View style={styles.referenceRow}>
-                  <Text style={styles.referenceLabel}>
-                    {t('priceOverride.market')}
-                  </Text>
-                  <Text style={styles.referenceValue}>
-                    {item.currentPriceUsdCents == null
-                      ? t('common.noPrice')
-                      : `${format(item.currentPriceUsdCents)} ${t('common.perUnit')}`}
-                  </Text>
-                </View>
-
-                <View style={styles.referenceRow}>
-                  <Text style={styles.referenceLabel}>
-                    {t('priceOverride.entry')}
-                  </Text>
-                  <Text style={styles.referenceValue}>
-                    {item.entryPriceUsdCents == null
-                      ? '—'
-                      : `${format(item.entryPriceUsdCents)} ${t('common.perUnit')}`}
-                  </Text>
-                </View>
-
-                {hasOverride && editedAt ? (
-                  <View style={styles.referenceRow}>
-                    <Text style={styles.referenceLabel}>
-                      {t('priceOverride.lastEdit')}
-                    </Text>
-                    <Text style={styles.referenceValue}>{editedAt}</Text>
-                  </View>
-                ) : null}
-              </View>
-
-              <Text style={styles.fieldLabel}>
-                {t('priceOverride.unitPrice', {
-                  symbol: inputCurrency === 'BRL' ? 'R$' : 'US$',
-                })}
+            <View style={styles.referenceRow}>
+              <Text style={styles.referenceLabel}>
+                {t('priceOverride.entry')}
               </Text>
+              <Text style={styles.referenceValue}>
+                {item.entryPriceUsdCents == null
+                  ? '—'
+                  : `${format(item.entryPriceUsdCents)} ${t('common.perUnit')}`}
+              </Text>
+            </View>
 
-              <View style={styles.priceInputRow}>
-                <Text style={styles.pricePrefix}>
-                  {inputCurrency === 'BRL' ? 'R$' : 'US$'}
+            {hasOverride && editedAt ? (
+              <View style={styles.referenceRow}>
+                <Text style={styles.referenceLabel}>
+                  {t('priceOverride.lastEdit')}
                 </Text>
-                <TextInput
-                  style={styles.priceInput}
-                  value={priceText}
-                  onChangeText={(text) => {
-                    setPriceText(text);
-                    if (errorMessage) setErrorMessage(null);
-                  }}
-                  placeholder={t('priceOverride.pricePlaceholder')}
-                  placeholderTextColor={colors.muted}
-                  selectionColor={colors.jade}
-                  keyboardType='decimal-pad'
-                  inputMode='decimal'
-                  autoFocus
-                  editable={!isSubmitting}
-                  onSubmitEditing={() => void handleSubmit()}
-                  accessibilityLabel={t('a11y.unitPrice')}
-                />
+                <Text style={styles.referenceValue}>{editedAt}</Text>
               </View>
-
-              <Text style={styles.helperText}>
-                {t('priceOverride.appliesToAll', {
-                  count: item.quantity,
-                  copies: t('lists.copies', { count: item.quantity }),
-                })}
-                {inputCurrency === 'BRL' ? t('priceOverride.brlNote') : ''}
-              </Text>
-
-              {previewUsdCents != null ? (
-                <Text style={styles.previewText}>
-                  {item.quantity} × {format(previewUsdCents)} ={' '}
-                  {formatLineTotal(previewUsdCents, item.quantity)}
-                </Text>
-              ) : null}
-
-              <Text style={styles.fieldLabel}>
-                {t('priceOverride.noteLabel')}
-              </Text>
-              <TextInput
-                style={styles.noteInput}
-                value={note}
-                onChangeText={(text) => {
-                  setNote(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                placeholder={t('priceOverride.notePlaceholder')}
-                placeholderTextColor={colors.muted}
-                selectionColor={colors.jade}
-                maxLength={MAX_PRICE_OVERRIDE_NOTE_LENGTH}
-                multiline
-                numberOfLines={3}
-                editable={!isSubmitting}
-                accessibilityLabel={t('a11y.priceNote')}
-              />
-              <Text style={styles.noteCounter}>
-                {note.length}/{MAX_PRICE_OVERRIDE_NOTE_LENGTH}
-              </Text>
-
-              {errorMessage ? (
-                <Text style={styles.errorText}>{errorMessage}</Text>
-              ) : null}
-
-              <View style={styles.actionsRow}>
-                <Pressable
-                  style={[styles.button, styles.cancelButton]}
-                  onPress={onClose}
-                  disabled={isSubmitting}
-                  accessibilityRole='button'
-                >
-                  <Text style={styles.cancelButtonText}>
-                    {t('common.cancel')}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[styles.button, styles.confirmButton]}
-                  onPress={() => void handleSubmit()}
-                  disabled={isSubmitting}
-                  accessibilityRole='button'
-                  accessibilityState={{ disabled: isSubmitting }}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator size='small' color={colors.onJade} />
-                  ) : (
-                    <Text style={styles.confirmButtonText}>
-                      {t('common.save')}
-                    </Text>
-                  )}
-                </Pressable>
-              </View>
-
-              {hasOverride ? (
-                <Pressable
-                  style={styles.removeButton}
-                  onPress={onRequestRemove}
-                  disabled={isSubmitting}
-                  accessibilityRole='button'
-                  accessibilityLabel={t('a11y.removeManualPrice')}
-                  hitSlop={6}
-                >
-                  <Text style={styles.removeButtonText}>
-                    {t('priceOverride.removeButton')}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </ScrollView>
+            ) : null}
           </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+
+          <Text style={styles.fieldLabel}>
+            {t('priceOverride.unitPrice', {
+              symbol: inputCurrency === 'BRL' ? 'R$' : 'US$',
+            })}
+          </Text>
+
+          <View style={styles.priceInputRow}>
+            <Text style={styles.pricePrefix}>
+              {inputCurrency === 'BRL' ? 'R$' : 'US$'}
+            </Text>
+            <TextInput
+              style={styles.priceInput}
+              value={priceText}
+              onChangeText={(text) => {
+                setPriceText(text);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              placeholder={t('priceOverride.pricePlaceholder')}
+              placeholderTextColor={colors.muted}
+              selectionColor={colors.jade}
+              keyboardType='decimal-pad'
+              inputMode='decimal'
+              autoFocus
+              editable={!isSubmitting}
+              onSubmitEditing={() => void handleSubmit()}
+              accessibilityLabel={t('a11y.unitPrice')}
+            />
+          </View>
+
+          <Text style={styles.helperText}>
+            {t('priceOverride.appliesToAll', {
+              count: item.quantity,
+              copies: t('lists.copies', { count: item.quantity }),
+            })}
+            {inputCurrency === 'BRL' ? t('priceOverride.brlNote') : ''}
+          </Text>
+
+          {previewUsdCents != null ? (
+            <Text style={styles.previewText}>
+              {item.quantity} × {format(previewUsdCents)} ={' '}
+              {formatLineTotal(previewUsdCents, item.quantity)}
+            </Text>
+          ) : null}
+
+          <Text style={styles.fieldLabel}>{t('priceOverride.noteLabel')}</Text>
+          <TextInput
+            style={styles.noteInput}
+            value={note}
+            onChangeText={(text) => {
+              setNote(text);
+              if (errorMessage) setErrorMessage(null);
+            }}
+            placeholder={t('priceOverride.notePlaceholder')}
+            placeholderTextColor={colors.muted}
+            selectionColor={colors.jade}
+            maxLength={MAX_PRICE_OVERRIDE_NOTE_LENGTH}
+            multiline
+            numberOfLines={3}
+            editable={!isSubmitting}
+            accessibilityLabel={t('a11y.priceNote')}
+          />
+          <Text style={styles.noteCounter}>
+            {note.length}/{MAX_PRICE_OVERRIDE_NOTE_LENGTH}
+          </Text>
+
+          {errorMessage ? (
+            <Text style={styles.errorText}>{errorMessage}</Text>
+          ) : null}
+
+          <View style={styles.actionsRow}>
+            <PressableScale
+              wrapperStyle={styles.buttonFlex}
+              style={[styles.button, styles.cancelButton]}
+              onPress={onClose}
+              disabled={isSubmitting}
+              accessibilityRole='button'
+            >
+              <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
+            </PressableScale>
+
+            <PressableScale
+              wrapperStyle={styles.buttonFlex}
+              style={[styles.button, styles.confirmButton]}
+              onPress={() => void handleSubmit()}
+              disabled={isSubmitting}
+              accessibilityRole='button'
+              accessibilityState={{ disabled: isSubmitting }}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator size='small' color={colors.onJade} />
+              ) : (
+                <Text style={styles.confirmButtonText}>{t('common.save')}</Text>
+              )}
+            </PressableScale>
+          </View>
+
+          {hasOverride ? (
+            <PressableScale
+              style={styles.removeButton}
+              onPress={onRequestRemove}
+              disabled={isSubmitting}
+              accessibilityRole='button'
+              accessibilityLabel={t('a11y.removeManualPrice')}
+              hitSlop={6}
+            >
+              <Text style={styles.removeButtonText}>
+                {t('priceOverride.removeButton')}
+              </Text>
+            </PressableScale>
+          ) : null}
+        </ScrollView>
+      </View>
+    </AnimatedModal>
   );
 }
 
 const useStyles = makeStyles(({ colors, shadows }) => ({
-  keyboardView: {
-    flex: 1,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
   card: {
     width: '100%',
     maxWidth: 420,
@@ -446,8 +399,10 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     gap: 10,
     marginTop: 20,
   },
-  button: {
+  buttonFlex: {
     flex: 1,
+  },
+  button: {
     minHeight: 48,
     borderRadius: radius.md,
     alignItems: 'center',
