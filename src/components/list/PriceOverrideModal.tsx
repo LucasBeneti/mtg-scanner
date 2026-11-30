@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useAppT } from '../../i18n/useAppT';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { describeError } from '../../i18n/describeError';
+import { useLocale } from '../../i18n/LocaleProvider';
 import { useFxRate } from '../../hooks/useFxRate';
 import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -20,7 +23,6 @@ import { useMoney } from '../../hooks/useMoney';
 import type { CardListItem } from '../../types/list';
 import type { Currency } from '../../types/currency';
 import { formatShortDate } from '../../utils/datetime';
-import { getFinishLabel } from '../../utils/finish';
 import { convertUsdCentsToBrlCents } from '../../utils/money';
 import {
   formatCentsForInput,
@@ -43,6 +45,8 @@ export function PriceOverrideModal({
   onRequestRemove,
 }: PriceOverrideModalProps) {
   const insets = useSafeAreaInsets();
+  const t = useAppT();
+  const { locale } = useLocale();
   const fx = useFxRate();
   const { format, formatLineTotal } = useMoney();
   const { colors } = useTheme();
@@ -85,7 +89,7 @@ export function PriceOverrideModal({
   }, [priceText, inputCurrency, fx.rate]);
 
   const displayName = item.snapshot.printedName ?? item.snapshot.name;
-  const editedAt = formatShortDate(item.priceOverrideUpdatedAt);
+  const editedAt = formatShortDate(item.priceOverrideUpdatedAt, locale);
 
   const handleSubmit = async () => {
     if (isSubmitting) return;
@@ -102,11 +106,7 @@ export function PriceOverrideModal({
 
       await onSubmit(priceUsdCents, normalizedNote);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível salvar o preço.',
-      );
+      setErrorMessage(describeError(error, t, 'errors.savePrice'));
       setIsSubmitting(false);
     }
   };
@@ -145,44 +145,52 @@ export function PriceOverrideModal({
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps='handled'
             >
-              <Text style={styles.title}>Editar preço</Text>
+              <Text style={styles.title}>{t('priceOverride.title')}</Text>
               <Text style={styles.cardName} numberOfLines={2}>
                 {displayName}
               </Text>
               <Text style={styles.cardMeta}>
                 {item.setCode.toUpperCase()} #{item.collectorNumber} ·{' '}
-                {getFinishLabel(item.finish)}
+                {t(`finish.${item.finish}`)}
               </Text>
 
               <View style={styles.referenceBox}>
                 <View style={styles.referenceRow}>
-                  <Text style={styles.referenceLabel}>Mercado</Text>
+                  <Text style={styles.referenceLabel}>
+                    {t('priceOverride.market')}
+                  </Text>
                   <Text style={styles.referenceValue}>
                     {item.currentPriceUsdCents == null
-                      ? 'Sem cotação'
-                      : `${format(item.currentPriceUsdCents)} / un.`}
+                      ? t('common.noPrice')
+                      : `${format(item.currentPriceUsdCents)} ${t('common.perUnit')}`}
                   </Text>
                 </View>
 
                 <View style={styles.referenceRow}>
-                  <Text style={styles.referenceLabel}>Entrada</Text>
+                  <Text style={styles.referenceLabel}>
+                    {t('priceOverride.entry')}
+                  </Text>
                   <Text style={styles.referenceValue}>
                     {item.entryPriceUsdCents == null
                       ? '—'
-                      : `${format(item.entryPriceUsdCents)} / un.`}
+                      : `${format(item.entryPriceUsdCents)} ${t('common.perUnit')}`}
                   </Text>
                 </View>
 
                 {hasOverride && editedAt ? (
                   <View style={styles.referenceRow}>
-                    <Text style={styles.referenceLabel}>Última edição</Text>
+                    <Text style={styles.referenceLabel}>
+                      {t('priceOverride.lastEdit')}
+                    </Text>
                     <Text style={styles.referenceValue}>{editedAt}</Text>
                   </View>
                 ) : null}
               </View>
 
               <Text style={styles.fieldLabel}>
-                Preço unitário ({inputCurrency === 'BRL' ? 'R$' : 'US$'})
+                {t('priceOverride.unitPrice', {
+                  symbol: inputCurrency === 'BRL' ? 'R$' : 'US$',
+                })}
               </Text>
 
               <View style={styles.priceInputRow}>
@@ -196,7 +204,7 @@ export function PriceOverrideModal({
                     setPriceText(text);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder='0,00'
+                  placeholder={t('priceOverride.pricePlaceholder')}
                   placeholderTextColor={colors.muted}
                   selectionColor={colors.jade}
                   keyboardType='decimal-pad'
@@ -204,16 +212,16 @@ export function PriceOverrideModal({
                   autoFocus
                   editable={!isSubmitting}
                   onSubmitEditing={() => void handleSubmit()}
-                  accessibilityLabel='Preço unitário'
+                  accessibilityLabel={t('a11y.unitPrice')}
                 />
               </View>
 
               <Text style={styles.helperText}>
-                Vale para todas as {item.quantity}{' '}
-                {item.quantity === 1 ? 'cópia' : 'cópias'} deste item.
-                {inputCurrency === 'BRL'
-                  ? ' Convertido para US$ pela cotação atual.'
-                  : ''}
+                {t('priceOverride.appliesToAll', {
+                  count: item.quantity,
+                  copies: t('lists.copies', { count: item.quantity }),
+                })}
+                {inputCurrency === 'BRL' ? t('priceOverride.brlNote') : ''}
               </Text>
 
               {previewUsdCents != null ? (
@@ -223,7 +231,9 @@ export function PriceOverrideModal({
                 </Text>
               ) : null}
 
-              <Text style={styles.fieldLabel}>Observação (opcional)</Text>
+              <Text style={styles.fieldLabel}>
+                {t('priceOverride.noteLabel')}
+              </Text>
               <TextInput
                 style={styles.noteInput}
                 value={note}
@@ -231,14 +241,14 @@ export function PriceOverrideModal({
                   setNote(text);
                   if (errorMessage) setErrorMessage(null);
                 }}
-                placeholder='Ex: preço de foil antigo na LigaMagic'
+                placeholder={t('priceOverride.notePlaceholder')}
                 placeholderTextColor={colors.muted}
                 selectionColor={colors.jade}
                 maxLength={MAX_PRICE_OVERRIDE_NOTE_LENGTH}
                 multiline
                 numberOfLines={3}
                 editable={!isSubmitting}
-                accessibilityLabel='Observação do preço'
+                accessibilityLabel={t('a11y.priceNote')}
               />
               <Text style={styles.noteCounter}>
                 {note.length}/{MAX_PRICE_OVERRIDE_NOTE_LENGTH}
@@ -255,7 +265,9 @@ export function PriceOverrideModal({
                   disabled={isSubmitting}
                   accessibilityRole='button'
                 >
-                  <Text style={styles.cancelButtonText}>Cancelar</Text>
+                  <Text style={styles.cancelButtonText}>
+                    {t('common.cancel')}
+                  </Text>
                 </Pressable>
 
                 <Pressable
@@ -268,7 +280,9 @@ export function PriceOverrideModal({
                   {isSubmitting ? (
                     <ActivityIndicator size='small' color={colors.onJade} />
                   ) : (
-                    <Text style={styles.confirmButtonText}>Salvar</Text>
+                    <Text style={styles.confirmButtonText}>
+                      {t('common.save')}
+                    </Text>
                   )}
                 </Pressable>
               </View>
@@ -279,11 +293,11 @@ export function PriceOverrideModal({
                   onPress={onRequestRemove}
                   disabled={isSubmitting}
                   accessibilityRole='button'
-                  accessibilityLabel='Remover preço manual'
+                  accessibilityLabel={t('a11y.removeManualPrice')}
                   hitSlop={6}
                 >
                   <Text style={styles.removeButtonText}>
-                    Remover preço manual
+                    {t('priceOverride.removeButton')}
                   </Text>
                 </Pressable>
               ) : null}

@@ -14,6 +14,7 @@ import {
 } from 'react-native-safe-area-context';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { FxRateProvider } from '../hooks/useFxRate';
+import { LocaleProvider } from '../i18n/LocaleProvider';
 import {
   posthog,
   screen,
@@ -104,11 +105,13 @@ export default function RootLayout() {
       autocapture={{ captureScreens: false, captureTouches: false }}
     >
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <ThemeProvider>
-          <FxRateProvider>
-            <ThemedApp />
-          </FxRateProvider>
-        </ThemeProvider>
+        <LocaleProvider>
+          <ThemeProvider>
+            <FxRateProvider>
+              <ThemedApp />
+            </FxRateProvider>
+          </ThemeProvider>
+        </LocaleProvider>
       </SafeAreaProvider>
     </PostHogProvider>
   );

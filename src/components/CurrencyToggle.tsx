@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppT } from '../i18n/useAppT';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -21,6 +22,7 @@ export function CurrencyToggle({
   isLoading = false,
 }: CurrencyToggleProps) {
   const { colors } = useTheme();
+  const t = useAppT();
   const styles = useStyles();
 
   return (
@@ -28,7 +30,7 @@ export function CurrencyToggle({
       <View
         style={[styles.container, disabled && styles.containerDisabled]}
         accessibilityRole='radiogroup'
-        accessibilityLabel='Moeda de exibição dos preços'
+        accessibilityLabel={t('a11y.currencyToggle')}
       >
         {OPTIONS.map((option) => {
           const isActive = option === value;
@@ -41,7 +43,7 @@ export function CurrencyToggle({
               disabled={disabled || isActive || showSpinner}
               accessibilityRole='radio'
               accessibilityState={{ selected: isActive, disabled }}
-              accessibilityLabel={`Exibir preços em ${option}`}
+              accessibilityLabel={t('a11y.showPricesIn', { currency: option })}
               style={[styles.option, isActive && styles.optionActive]}
             >
               {showSpinner ? (
@@ -59,7 +61,7 @@ export function CurrencyToggle({
       </View>
 
       {disabled ? (
-        <Text style={styles.disabledLabel}>Cotação indisponível</Text>
+        <Text style={styles.disabledLabel}>{t('fx.unavailable')}</Text>
       ) : null}
     </View>
   );

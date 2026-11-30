@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +16,7 @@ import { ConfirmDialog } from '../components/list/ConfirmDialog';
 import { ListItemRow } from '../components/list/ListItemRow';
 import { ListNameModal } from '../components/list/ListNameModal';
 import { PriceOverrideModal } from '../components/list/PriceOverrideModal';
+import { useLocale } from '../i18n/LocaleProvider';
 import { useFxRate } from '../hooks/useFxRate';
 import { useListDetail } from '../hooks/useListDetail';
 import { useMoney } from '../hooks/useMoney';
@@ -29,7 +31,6 @@ import {
   setItemPriceOverride,
 } from '../services/listsRepository';
 import {
-  formatPriceRefreshResult,
   refreshListPrices,
   type PriceRefreshResult,
 } from '../services/priceRefresh';
@@ -37,21 +38,77 @@ import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { CardListItem } from '../types/list';
-import { formatRelativeUpdateTime } from '../utils/datetime';
+import { getRelativeUpdate } from '../utils/datetime';
 import { formatRateDate, formatRateMicros } from '../utils/money';
+import type { Translate } from '../i18n/useAppT';
 
 interface ListDetailScreenProps {
   listId: number | null;
 }
 
-/** "Atualizado há 3h" -> "há 3h", para compor a linha da cotação. */
-function rateAgeLabel(fetchedAt: number): string {
-  return formatRelativeUpdateTime(fetchedAt).replace('Atualizado ', '');
+/** Linha "3 atualizados • 1 sem cotação" do resumo de refresh. */
+function formatPriceRefreshResult(
+  result: PriceRefreshResult,
+  t: Translate,
+): string {
+  const parts: string[] = [];
+
+  if (result.updatedCount > 0) {
+    parts.push(t('lists.summaryUpdated', { count: result.updatedCount }));
+  }
+
+  if (result.noPriceCount > 0) {
+    parts.push(t('lists.summaryNoPrice', { count: result.noPriceCount }));
+  }
+
+  if (result.notFoundCount > 0) {
+    parts.push(t('lists.summaryNotFound', { count: result.notFoundCount }));
+  }
+
+  if (result.failedCount > 0) {
+    parts.push(t('lists.summaryFailed', { count: result.failedCount }));
+  }
+
+  if (result.manualOverrideCount > 0) {
+    parts.push(t('lists.summaryManual', { count: result.manualOverrideCount }));
+  }
+
+  return parts.length > 0
+    ? parts.join(' • ')
+    : t('lists.summaryNone');
+}
+
+/** Traduz o estado relativo ("Atualizado há 3h", "há 3h" para a cotação). */
+function formatRelativeUpdate(
+  update: ReturnType<typeof getRelativeUpdate>,
+  t: Translate,
+  short = false,
+): string {
+  switch (update.kind) {
+    case 'never':
+      return t('lists.updatedNever');
+    case 'now':
+      return t('lists.updatedNow');
+    case 'minutes':
+      return t(short ? 'lists.ageMin' : 'lists.updatedMin', {
+        count: update.value,
+      });
+    case 'hours':
+      return t(short ? 'lists.ageHour' : 'lists.updatedHour', {
+        count: update.value,
+      });
+    case 'days':
+      return t(short ? 'lists.ageDay' : 'lists.updatedDay', {
+        count: update.value,
+      });
+  }
 }
 
 export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const t = useAppT();
+  const { locale } = useLocale();
   const { detail, isLoading, error, reload } = useListDetail(listId);
   const { format } = useMoney();
   const fx = useFxRate();
@@ -107,12 +164,12 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         await reload();
       } catch (updateError) {
         console.warn('[lists] falha ao aumentar quantidade', updateError);
-        setActionError('Não foi possível atualizar a quantidade.');
+        setActionError(t('errors.updateQuantity'));
       } finally {
         setPendingItemId(null);
       }
     },
-    [detail, pendingItemId, reload],
+    [detail, pendingItemId, reload, t],
   );
 
   const handleDecrement = useCallback(
@@ -137,12 +194,12 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         await reload();
       } catch (updateError) {
         console.warn('[lists] falha ao diminuir quantidade', updateError);
-        setActionError('Não foi possível atualizar a quantidade.');
+        setActionError(t('errors.updateQuantity'));
       } finally {
         setPendingItemId(null);
       }
     },
-    [detail, pendingItemId, reload],
+    [detail, pendingItemId, reload, t],
   );
 
   const handleRemoveRequest = useCallback(
@@ -205,7 +262,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         item_count: detail.items.length,
         error_kind: 'unknown',
       });
-      setRefreshError('Não foi possível atualizar os preços.');
+      setRefreshError(t('errors.updatePrices'));
     } finally {
       setIsRefreshing(false);
       setRefreshProgress(null);
@@ -213,19 +270,21 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   };
 
   const countLabel =
-    detail == null
-      ? ''
-      : detail.cardCount === 1
-        ? '1 carta'
-        : `${detail.cardCount} cartas`;
+    detail == null ? '' : t('lists.cardCount', { count: detail.cardCount });
 
-  const rateReference = fx.rate ? formatRateDate(fx.rate.rateDate) : null;
+  const rateReference = fx.rate
+    ? formatRateDate(fx.rate.rateDate, locale)
+    : null;
   const rateMeta = fx.rate
-    ? `R$ ${formatRateMicros(fx.rate.rateMicros)} · ${
-        rateReference
-          ? `ref. ${rateReference}`
-          : rateAgeLabel(fx.rate.fetchedAt)
-      }${fx.isStale ? ' (desatualizada)' : ''}`
+    ? `R$ ${formatRateMicros(fx.rate.rateMicros, locale)} · ${t('lists.rateRef', {
+        value: rateReference
+          ? rateReference
+          : formatRelativeUpdate(
+              getRelativeUpdate(fx.rate.fetchedAt),
+              t,
+              true,
+            ),
+      })}${fx.isStale ? ` ${t('lists.rateStale')}` : ''}`
     : null;
   const canToggleCurrency = fx.isAvailable || fx.error == null;
 
@@ -247,15 +306,17 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             style={styles.backButton}
             onPress={handleGoBack}
             accessibilityRole='button'
-            accessibilityLabel='Voltar'
+            accessibilityLabel={t('a11y.back')}
           >
-            <Text style={styles.backButtonText}>‹ Voltar</Text>
+            <Text style={styles.backButtonText}>
+              {t('common.backChevron')}
+            </Text>
           </Pressable>
 
           {isLoading ? (
             <View style={styles.stateCard}>
               <ActivityIndicator size='small' color={colors.jade} />
-              <Text style={styles.stateText}>Carregando lista...</Text>
+              <Text style={styles.stateText}>{t('common.loadingList')}</Text>
             </View>
           ) : error ? (
             <View style={styles.stateCard}>
@@ -265,25 +326,27 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 onPress={() => void reload()}
                 accessibilityRole='button'
               >
-                <Text style={styles.retryButtonText}>Tentar novamente</Text>
+                <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.stateCard}>
               <Text style={styles.emptyTitle}>
-                {listId == null ? 'Lista inválida' : 'Lista não encontrada'}
+                {listId == null
+                  ? t('lists.invalidTitle')
+                  : t('lists.notFoundTitle')}
               </Text>
               <Text style={styles.emptyText}>
                 {listId == null
-                  ? 'O identificador da lista é inválido.'
-                  : 'Ela pode ter sido excluída.'}
+                  ? t('lists.invalidText')
+                  : t('lists.notFoundText')}
               </Text>
               <Pressable
                 style={styles.retryButton}
                 onPress={handleGoBack}
                 accessibilityRole='button'
               >
-                <Text style={styles.retryButtonText}>Voltar</Text>
+                <Text style={styles.retryButtonText}>{t('common.back')}</Text>
               </Pressable>
             </View>
           )}
@@ -316,9 +379,11 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
               style={styles.backButton}
               onPress={handleGoBack}
               accessibilityRole='button'
-              accessibilityLabel='Voltar'
+              accessibilityLabel={t('a11y.back')}
             >
-              <Text style={styles.backButtonText}>‹ Voltar</Text>
+              <Text style={styles.backButtonText}>
+                {t('common.backChevron')}
+              </Text>
             </Pressable>
 
             <Text style={styles.title}>{detail.name}</Text>
@@ -326,7 +391,9 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
             <View style={styles.summaryCard}>
               <View style={styles.summaryTopRow}>
-                <Text style={styles.summaryLabel}>VALOR ESTIMADO</Text>
+                <Text style={styles.summaryLabel}>
+                  {t('lists.estimatedValue')}
+                </Text>
                 <CurrencyToggle
                   value={fx.currency}
                   onChange={fx.setCurrency}
@@ -343,7 +410,9 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
               >
                 {format(detail.estimatedValueUsdCents)}
               </Text>
-              <Text style={styles.summaryMeta}>{countLabel} nesta lista</Text>
+              <Text style={styles.summaryMeta}>
+                {t('lists.inList', { count: detail.cardCount })}
+              </Text>
 
               {fx.currency === 'BRL' && rateMeta ? (
                 <>
@@ -354,18 +423,20 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                       onPress={() => void fx.refresh()}
                       disabled={fx.isRefreshing}
                       accessibilityRole='button'
-                      accessibilityLabel='Atualizar cotação'
+                      accessibilityLabel={t('a11y.refreshRate')}
                       hitSlop={6}
                     >
                       {fx.isRefreshing ? (
                         <ActivityIndicator size='small' color={colors.jade} />
                       ) : (
-                        <Text style={styles.rateRefreshText}>Atualizar</Text>
+                        <Text style={styles.rateRefreshText}>
+                          {t('lists.refreshShort')}
+                        </Text>
                       )}
                     </Pressable>
                   </View>
                   <Text style={styles.rateDisclaimer}>
-                    Conversão de referência · não inclui IOF
+                    {t('lists.rateDisclaimer')}
                   </Text>
                 </>
               ) : null}
@@ -376,10 +447,10 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                   <Pressable
                     onPress={() => fx.setCurrency('BRL')}
                     accessibilityRole='button'
-                    accessibilityLabel='Tentar buscar a cotação novamente'
+                    accessibilityLabel={t('a11y.retryRate')}
                     hitSlop={6}
                   >
-                    <Text style={styles.rateRetryText}>Tentar novamente</Text>
+                    <Text style={styles.rateRetryText}>{t('common.retry')}</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -395,27 +466,35 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 onPress={() => void handleRefresh()}
                 disabled={isRefreshing || detail.items.length === 0}
                 accessibilityRole='button'
-                accessibilityLabel='Atualizar preços da lista'
+                accessibilityLabel={t('a11y.refreshPrices')}
               >
                 {isRefreshing ? (
                   <ActivityIndicator size='small' color={colors.jade} />
                 ) : (
-                  <Text style={styles.refreshButtonText}>Atualizar preços</Text>
+                  <Text style={styles.refreshButtonText}>
+                    {t('lists.refreshPrices')}
+                  </Text>
                 )}
               </Pressable>
 
               <Text style={styles.refreshMeta}>
                 {isRefreshing
                   ? refreshProgress && refreshProgress.total > 0
-                    ? `Atualizando ${refreshProgress.processed}/${refreshProgress.total}...`
-                    : 'Preparando...'
-                  : formatRelativeUpdateTime(detail.lastRefreshedAt)}
+                    ? t('lists.refreshingProgress', {
+                        processed: refreshProgress.processed,
+                        total: refreshProgress.total,
+                      })
+                    : t('lists.preparing')
+                  : formatRelativeUpdate(
+                      getRelativeUpdate(detail.lastRefreshedAt),
+                      t,
+                    )}
               </Text>
             </View>
 
             {refreshResult ? (
               <Text style={styles.refreshSummary}>
-                {formatPriceRefreshResult(refreshResult)}
+                {formatPriceRefreshResult(refreshResult, t)}
               </Text>
             ) : null}
 
@@ -436,10 +515,10 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 });
               }}
               accessibilityRole='button'
-              accessibilityLabel='Adicionar cartas a esta lista'
+              accessibilityLabel={t('a11y.addCardsToList')}
             >
               <Text style={styles.addCardsPrimaryButtonText}>
-                Adicionar cartas
+                {t('lists.addCards')}
               </Text>
               <Text style={styles.addCardsPrimaryButtonArrow}>→</Text>
             </Pressable>
@@ -450,7 +529,9 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 onPress={() => setIsRenameOpen(true)}
                 accessibilityRole='button'
               >
-                <Text style={styles.actionButtonText}>Renomear</Text>
+                <Text style={styles.actionButtonText}>
+                  {t('common.rename')}
+                </Text>
               </Pressable>
 
               <Pressable
@@ -458,12 +539,16 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 onPress={() => setIsDeleteOpen(true)}
                 accessibilityRole='button'
               >
-                <Text style={styles.deleteButtonText}>Excluir lista</Text>
+                <Text style={styles.deleteButtonText}>
+                  {t('lists.deleteList')}
+                </Text>
               </Pressable>
             </View>
 
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Cartas</Text>
+              <Text style={styles.sectionTitle}>
+                {t('lists.cardsSection')}
+              </Text>
               <Text style={styles.sectionMeta}>{countLabel}</Text>
             </View>
 
@@ -474,10 +559,9 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         }
         ListEmptyComponent={
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Nenhuma carta nesta lista</Text>
+            <Text style={styles.emptyTitle}>{t('lists.emptyItemsTitle')}</Text>
             <Text style={styles.emptyText}>
-              Toque em “Adicionar cartas” para escanear e registrar cartas nesta
-              lista.
+              {t('lists.emptyItemsText')}
             </Text>
           </View>
         }
@@ -493,8 +577,8 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
       {isRenameOpen && detail ? (
         <ListNameModal
-          title='Renomear lista'
-          confirmLabel='Salvar'
+          title={t('lists.renameList')}
+          confirmLabel={t('common.save')}
           initialValue={detail.name}
           onClose={() => setIsRenameOpen(false)}
           onSubmit={async (name) => {
@@ -508,9 +592,12 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
       {isDeleteOpen && detail ? (
         <ConfirmDialog
-          title='Excluir lista'
-          message={`Excluir a lista "${detail.name}"? Ela tem ${countLabel}. Essa ação não pode ser desfeita.`}
-          confirmLabel='Excluir'
+          title={t('lists.deleteList')}
+          message={t('lists.deleteConfirm', {
+            name: detail.name,
+            count: detail.cardCount,
+          })}
+          confirmLabel={t('common.delete')}
           destructive
           onCancel={() => setIsDeleteOpen(false)}
           onConfirm={async () => {
@@ -530,13 +617,14 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
       {itemToRemove ? (
         <ConfirmDialog
-          title='Remover carta'
-          message={`Remover ${itemToRemove.quantity} ${
-            itemToRemove.quantity === 1 ? 'cópia' : 'cópias'
-          } de "${
-            itemToRemove.snapshot.printedName ?? itemToRemove.snapshot.name
-          }" da lista?`}
-          confirmLabel='Remover'
+          title={t('lists.removeCardTitle')}
+          message={t('lists.removeCardConfirm', {
+            count: itemToRemove.quantity,
+            copies: t('lists.copies', { count: itemToRemove.quantity }),
+            name:
+              itemToRemove.snapshot.printedName ?? itemToRemove.snapshot.name,
+          })}
+          confirmLabel={t('common.remove')}
           destructive
           onCancel={() => setItemToRemove(null)}
           onConfirm={async () => {
@@ -590,14 +678,15 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
       {itemToClearOverride ? (
         <ConfirmDialog
-          title='Remover preço manual'
-          message={`Remover o preço manual de ${itemToClearOverride.quantity} ${
-            itemToClearOverride.quantity === 1 ? 'cópia' : 'cópias'
-          } de "${
-            itemToClearOverride.snapshot.printedName ??
-            itemToClearOverride.snapshot.name
-          }"? A observação será apagada e o item volta a usar a cotação da API.`}
-          confirmLabel='Remover'
+          title={t('priceOverride.removeTitle')}
+          message={t('priceOverride.removeConfirm', {
+            count: itemToClearOverride.quantity,
+            copies: t('lists.copies', { count: itemToClearOverride.quantity }),
+            name:
+              itemToClearOverride.snapshot.printedName ??
+              itemToClearOverride.snapshot.name,
+          })}
+          confirmLabel={t('common.remove')}
           destructive
           onCancel={() => setItemToClearOverride(null)}
           onConfirm={async () => {

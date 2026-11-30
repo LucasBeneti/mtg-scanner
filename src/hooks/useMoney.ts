@@ -6,10 +6,11 @@ import {
 } from '../utils/money';
 import type { Currency } from '../types/currency';
 import { useFxRate } from './useFxRate';
+import { useLocale } from '../i18n/LocaleProvider';
 
 interface UseMoneyResult {
   currency: Currency;
-  /** Formata centavos de USD na moeda ativa. */
+  /** Formata centavos de USD na moeda ativa, no padrão do locale. */
   format: (usdCents: number | null) => string;
   /** Total da linha: multiplica o BRL já arredondado para a conta fechar. */
   formatLineTotal: (unitUsdCents: number | null, quantity: number) => string;
@@ -17,6 +18,7 @@ interface UseMoneyResult {
 
 export function useMoney(): UseMoneyResult {
   const { currency, rate } = useFxRate();
+  const { locale } = useLocale();
 
   return useMemo(() => {
     const toBrl = (usdCents: number): number | null =>
@@ -27,10 +29,10 @@ export function useMoney(): UseMoneyResult {
 
       if (currency === 'BRL') {
         const brlCents = toBrl(usdCents);
-        if (brlCents != null) return formatBrlCents(brlCents);
+        if (brlCents != null) return formatBrlCents(brlCents, locale);
       }
 
-      return formatUsdCents(usdCents);
+      return formatUsdCents(usdCents, locale);
     };
 
     const formatLineTotal = (
@@ -42,13 +44,13 @@ export function useMoney(): UseMoneyResult {
       if (currency === 'BRL') {
         const unitBrlCents = toBrl(unitUsdCents);
         if (unitBrlCents != null) {
-          return formatBrlCents(unitBrlCents * quantity);
+          return formatBrlCents(unitBrlCents * quantity, locale);
         }
       }
 
-      return formatUsdCents(unitUsdCents * quantity);
+      return formatUsdCents(unitUsdCents * quantity, locale);
     };
 
     return { currency, format, formatLineTotal };
-  }, [currency, rate]);
+  }, [currency, rate, locale]);
 }

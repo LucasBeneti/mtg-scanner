@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import {
   getAllListSummaries,
   getRecentListSummaries,
@@ -14,6 +15,7 @@ interface UseListSummariesResult {
 }
 
 export function useListSummaries(limit?: number): UseListSummariesResult {
+  const t = useAppT();
   const [summaries, setSummaries] = useState<ListSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +36,11 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
       setSummaries(result);
     } catch (loadError) {
       console.warn('[lists] falha ao carregar listas', loadError);
-      setError('Não foi possível carregar suas listas.');
+      setError(t('errors.loadLists'));
     } finally {
       setIsLoading(false);
     }
-  }, [loadSummaries]);
+  }, [loadSummaries, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,7 +58,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
           console.warn('[lists] falha ao carregar listas', loadError);
 
           if (active) {
-            setError('Não foi possível carregar suas listas.');
+            setError(t('errors.loadLists'));
           }
         } finally {
           if (active) {
@@ -68,7 +70,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
       return () => {
         active = false;
       };
-    }, [loadSummaries]),
+    }, [loadSummaries, t]),
   );
 
   return { summaries, isLoading, error, reload };

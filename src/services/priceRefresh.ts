@@ -105,39 +105,3 @@ export async function refreshListPrices(
     refreshedAt,
   };
 }
-
-export function formatPriceRefreshResult(result: PriceRefreshResult): string {
-  const parts: string[] = [];
-
-  if (result.updatedCount > 0) {
-    parts.push(
-      result.updatedCount === 1
-        ? '1 atualizado'
-        : `${result.updatedCount} atualizados`,
-    );
-  }
-
-  if (result.noPriceCount > 0) {
-    parts.push(`${result.noPriceCount} sem cotação`);
-  }
-
-  if (result.notFoundCount > 0) {
-    parts.push(
-      result.notFoundCount === 1
-        ? '1 não encontrada'
-        : `${result.notFoundCount} não encontradas`,
-    );
-  }
-
-  if (result.failedCount > 0) {
-    parts.push(
-      result.failedCount === 1 ? '1 falhou' : `${result.failedCount} falharam`,
-    );
-  }
-
-  if (result.manualOverrideCount > 0) {
-    parts.push(`${result.manualOverrideCount} com preço manual`);
-  }
-
-  return parts.length > 0 ? parts.join(' • ') : 'Nenhum preço atualizado.';
-}

@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import {
   ActivityIndicator,
   BackHandler,
@@ -50,6 +51,7 @@ import {
 } from '../services/scanCorpus';
 import { setCodeIndex } from '../services/setCodes';
 import { cardFrameRect, collectorBoxRect } from '../services/shotGeometry';
+import { describeError } from '../i18n/describeError';
 import {
   fonts,
   radius,
@@ -108,8 +110,7 @@ interface CapturedPhoto {
 /** Motivos de falha que o app reporta (parser + validação de sigla). */
 type ShotFailureReason = LadderRejectReason | 'unknown_set';
 
-interface ShotDebugSnapshot {
-  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
+interface ShotDebugSnapshot {  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
   photoUri: string;
   croppedUri: string;
   rawText: string;
@@ -131,24 +132,6 @@ interface ShotDebugSnapshot {
   recaptured: boolean;
   errorMessage?: string;
 }
-
-const SHOT_REJECT_LABELS: Record<ShotFailureReason, string> = {
-  no_anchor: 'não achei o rodapé na foto',
-  no_number: 'achei a edição, mas não o número',
-  unsupported_number: 'número no formato PLST (fora do escopo)',
-  disagreement: 'duas leituras diferentes do rodapé',
-  unconfirmed: 'leitura não confirmada',
-  unknown_set: 'sigla de edição desconhecida',
-};
-
-const SHOT_REJECT_HINTS: Record<ShotFailureReason, string> = {
-  no_anchor: 'Aproxime a câmera, evite reflexo e mantenha a carta reta.',
-  no_number: 'Encaixe o código inteiro na caixa amarela.',
-  unsupported_number: 'Esta carta usa o formato antigo PLST. Digite o código.',
-  disagreement: 'Segure firme e tente de novo com a carta alinhada.',
-  unconfirmed: 'Segure firme e tente de novo com a carta alinhada.',
-  unknown_set: 'Confira a sigla da edição e digite o código.',
-};
 
 /**
  * Envolve uma promise com timeout: o foco nunca pode deixar o botão preso.
@@ -247,6 +230,7 @@ interface ScannerScreenProps {
 
 export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const insets = useSafeAreaInsets();
+  const t = useAppT();
   const { hasPermission, canRequestPermission, requestPermission } =
     useCameraPermission();
 
@@ -400,18 +384,14 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             setListModeError(null);
           } else {
             setActiveList(null);
-            setListModeError(
-              'Lista não encontrada. Você pode continuar escaneando sem adicionar.',
-            );
+            setListModeError(t('scanner.listNotFound'));
           }
         } catch (error) {
           console.warn('[lists] falha ao carregar lista ativa', error);
 
           if (active) {
             setActiveList(null);
-            setListModeError(
-              'Não foi possível carregar a lista. Escaneie sem adicionar.',
-            );
+            setListModeError(t('errors.loadListScan'));
           }
         }
       })();
@@ -419,7 +399,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       return () => {
         active = false;
       };
-    }, [activeListId]),
+    }, [activeListId, t]),
   );
 
   useEffect(() => {
@@ -554,11 +534,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         });
 
         if (err instanceof ScryfallError) {
-          setScryfallError(err.message);
+          setScryfallError(describeError(err, t, 'errors.scryfallHttp'));
         } else {
-          setScryfallError(
-            'Falha de conexão ao consultar a Scryfall. Verifique a internet.',
-          );
+          setScryfallError(t('errors.network'));
         }
 
         // Deixa o código lido pré-preenchido: corrigir uma letra é muito mais
@@ -573,13 +551,13 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         setIsFetchingScryfall(false);
       }
     },
-    [recordLookupFailed, recordLookupSucceeded],
+    [recordLookupFailed, recordLookupSucceeded, t],
   );
 
   const handleAddToList = useCallback(
     async ({ finish, quantity }: { finish: CardFinish; quantity: number }) => {
       if (!activeList || !lastReadResult) {
-        throw new Error('Lista ou carta indisponível para adicionar.');
+        throw new Error('List or card unavailable for adding.');
       }
 
       const card = lastReadResult.card;
@@ -609,9 +587,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
         if (error instanceof ListNotFoundError) {
           setActiveList(null);
-          setListModeError(
-            'Lista não encontrada. Você pode continuar escaneando sem adicionar.',
-          );
+          setListModeError(t('scanner.listNotFound'));
         }
         throw error;
       }
@@ -647,15 +623,12 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
       setSheetExpanded(false);
       setAddedToast({
-        message:
-          quantity === 1
-            ? 'Carta adicionada à lista'
-            : `${quantity} cópias adicionadas à lista`,
+        message: t('scanner.addedToast', { count: quantity }),
         listId: activeList.id,
         listName: activeList.name,
       });
     },
-    [activeList, existingItems, lastReadResult, recordCardAdded],
+    [activeList, existingItems, lastReadResult, recordCardAdded, t],
   );
 
   const handleViewAddedList = () => {
@@ -836,7 +809,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       if (!accepted) {
         const reason = failureReason ?? 'no_anchor';
 
-        setShotError(`Não consegui ler o código. ${SHOT_REJECT_HINTS[reason]}`);
+        setShotError(
+          t('scanner.readFailed', { hint: t(`scanner.hint.${reason}`) }),
+        );
 
         if (parsed) {
           setManualPrefill(
@@ -877,13 +852,15 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         recaptured,
       });
 
-      setShotError('Falha ao capturar a foto. Tente de novo.');
+      setShotError(t('scanner.captureFailed'));
       setDebugSnapshot((prev) =>
         prev
           ? {
               ...prev,
               errorMessage:
-                err instanceof Error ? err.message : 'Erro ao capturar a foto',
+                err instanceof Error
+                  ? err.message
+                  : t('scanner.captureErrorShort'),
             }
           : null,
       );
@@ -905,6 +882,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     recordOcrError,
     recordScanAttempt,
     showDebugPanel,
+    t,
     torchOn,
     windowHeight,
     windowWidth,
@@ -944,18 +922,20 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           ]}
           onPress={handleGoBack}
           accessibilityRole='button'
-          accessibilityLabel='Voltar para a tela inicial'
+          accessibilityLabel={t('a11y.backToHome')}
         >
-          <Text style={styles.backButtonText}>← Início</Text>
+          <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
         </Pressable>
         <Text style={styles.permissionTitle}>
-          Permissão de câmera necessária
+          {t('scanner.permissionTitle')}
         </Text>
         <Text style={styles.permissionDescription}>
-          Autorize o acesso à câmera para visualizar o scanner de cartas.
+          {t('scanner.permissionText')}
         </Text>
         <Pressable style={styles.primaryButton} onPress={requestPermission}>
-          <Text style={styles.primaryButtonText}>Permitir Câmera</Text>
+          <Text style={styles.primaryButtonText}>
+            {t('scanner.grantCamera')}
+          </Text>
         </Pressable>
       </View>
     );
@@ -1024,7 +1004,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       await refreshCorpusCount();
     } catch (error) {
       setShotError(
-        error instanceof Error ? error.message : 'Falha ao salvar no corpus.',
+        error instanceof Error
+          ? error.message
+          : t('scanner.corpusSaveFailed'),
       );
     } finally {
       setCorpusBusy(false);
@@ -1040,7 +1022,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       );
     } catch (error) {
       setShotError(
-        error instanceof Error ? error.message : 'Falha ao rodar o replay.',
+        error instanceof Error ? error.message : t('scanner.replayFailed'),
       );
     } finally {
       setCorpusBusy(false);
@@ -1113,9 +1095,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           style={styles.backButton}
           onPress={handleGoBack}
           accessibilityRole='button'
-          accessibilityLabel='Voltar para a tela inicial'
+          accessibilityLabel={t('a11y.backToHome')}
         >
-          <Text style={styles.backButtonText}>← Início</Text>
+          <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
         </Pressable>
 
         <Pressable
@@ -1131,7 +1113,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               showDebugPanel && styles.debugToggleTextActive,
             ]}
           >
-            {showDebugPanel ? 'Ocultar Debug OCR' : 'Debug OCR'}
+            {showDebugPanel ? t('scanner.debugHide') : t('scanner.debugShow')}
           </Text>
         </Pressable>
       </View>
@@ -1142,7 +1124,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           style={[styles.listModeBar, { top: listModeHeaderTop }]}
           pointerEvents='none'
         >
-          <Text style={styles.listModeLabel}>ADICIONANDO A</Text>
+          <Text style={styles.listModeLabel}>{t('scanner.addingTo')}</Text>
           <Text style={styles.listModeName} numberOfLines={1}>
             {activeList.name}
           </Text>
@@ -1165,8 +1147,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         <View style={[styles.fetchingToast, { top: statusToastTop }]}>
           <ActivityIndicator size='small' color={colors.jadeLight} />
           <Text style={styles.fetchingToastText}>
-            Buscando {confirmedCardInfo?.setCode.toUpperCase()} #
-            {confirmedCardInfo?.collectorNumber}...
+            {t('scanner.fetching', {
+              code: `${confirmedCardInfo?.setCode.toUpperCase() ?? ''} #${confirmedCardInfo?.collectorNumber ?? ''}`,
+            })}
           </Text>
         </View>
       ) : null}
@@ -1183,9 +1166,11 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             style={styles.addedToastAction}
             onPress={handleViewAddedList}
             accessibilityRole='button'
-            accessibilityLabel='Ver lista'
+            accessibilityLabel={t('scanner.viewList')}
           >
-            <Text style={styles.addedToastActionText}>Ver lista</Text>
+            <Text style={styles.addedToastActionText}>
+              {t('scanner.viewList')}
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -1200,8 +1185,11 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             <Text style={styles.debugBadge}>DEBUG OCR + PARSER</Text>
             <Text style={styles.debugMeta}>
               {debugSnapshot
-                ? `${debugSnapshot.attempts.length} recorte(s) · ${debugSnapshot.totalMs}ms`
-                : 'Aguardando captura...'}
+                ? t('scanner.debugCrops', {
+                    count: debugSnapshot.attempts.length,
+                    ms: debugSnapshot.totalMs,
+                  })
+                : t('scanner.waiting')}
             </Text>
           </View>
 
@@ -1216,22 +1204,26 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               />
             ) : (
               <View style={[styles.cropPreview, styles.cropPlaceholder]}>
-                <Text style={styles.cropPlaceholderText}>Recorte</Text>
+                <Text style={styles.cropPlaceholderText}>
+                  {t('scanner.crop')}
+                </Text>
               </View>
             )}
 
             <View style={styles.ocrTextBox}>
-              <Text style={styles.ocrLabel}>OCR cru:</Text>
+              <Text style={styles.ocrLabel}>{t('scanner.rawOcr')}</Text>
               <Text style={styles.ocrRawText} numberOfLines={3}>
                 {debugSnapshot?.errorMessage
-                  ? `Erro: ${debugSnapshot.errorMessage}`
+                  ? t('scanner.errorColon', {
+                      message: debugSnapshot.errorMessage,
+                    })
                   : debugSnapshot?.rawText
                     ? debugSnapshot.rawText.replace(/\s+/g, ' ')
-                    : '(nenhum texto detectado)'}
+                    : t('scanner.noTextDetected')}
               </Text>
 
               <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                Parser:
+                {t('scanner.parser')}
               </Text>
               <Text
                 style={[
@@ -1245,12 +1237,12 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                 {activeCandidate
                   ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"${debugSnapshot?.parsedBy ? ` (${debugSnapshot.parsedBy})` : ''}`
                   : debugSnapshot?.rejectReason
-                    ? SHOT_REJECT_LABELS[debugSnapshot.rejectReason]
-                    : 'Aguardando captura...'}
+                    ? t(`scanner.reject.${debugSnapshot.rejectReason}`)
+                    : t('scanner.waiting')}
               </Text>
 
               <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                Recortes:
+                {t('scanner.crops')}
               </Text>
               {debugSnapshot?.attempts.length ? (
                 debugSnapshot.attempts.map((attempt) => (
@@ -1271,21 +1263,39 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           <View style={styles.debugFooter}>
             <Text style={styles.debugFooterText}>
               {debugSnapshot
-                ? `foto ${debugSnapshot.photoWidth}×${debugSnapshot.photoHeight} → decod ${debugSnapshot.decodedWidth}×${debugSnapshot.decodedHeight}`
+                ? t('scanner.debugPhoto', {
+                    width: debugSnapshot.photoWidth,
+                    height: debugSnapshot.photoHeight,
+                    decodedWidth: debugSnapshot.decodedWidth,
+                    decodedHeight: debugSnapshot.decodedHeight,
+                  })
                 : '—'}
             </Text>
             <Text style={styles.debugFooterText}>
               {debugSnapshot?.cropRect
-                ? `recorte ${debugSnapshot.cropRect.width}×${debugSnapshot.cropRect.height} @ ${debugSnapshot.cropRect.x},${debugSnapshot.cropRect.y}`
-                : 'recorte: —'}
+                ? t('scanner.debugCropRect', {
+                    width: debugSnapshot.cropRect.width,
+                    height: debugSnapshot.cropRect.height,
+                    x: debugSnapshot.cropRect.x,
+                    y: debugSnapshot.cropRect.y,
+                  })
+                : t('scanner.cropNone')}
             </Text>
             <Text style={styles.debugFooterText}>
               {debugSnapshot
-                ? `foco ${debugSnapshot.focusMs}ms · captura ${debugSnapshot.captureMs}ms · ocr ${debugSnapshot.ocrMs}ms${
-                    debugSnapshot.blurScore !== null
-                      ? ` · nitidez ${Math.round(debugSnapshot.blurScore)}`
-                      : ''
-                  }${debugSnapshot.recaptured ? ' · recapturou' : ''}`
+                ? t('scanner.debugTimings', {
+                    focus: debugSnapshot.focusMs,
+                    capture: debugSnapshot.captureMs,
+                    ocr: debugSnapshot.ocrMs,
+                  }) +
+                  (debugSnapshot.blurScore !== null
+                    ? t('scanner.debugSharpness', {
+                        score: Math.round(debugSnapshot.blurScore),
+                      })
+                    : '') +
+                  (debugSnapshot.recaptured
+                    ? t('scanner.debugRecaptured')
+                    : '')
                 : '—'}
             </Text>
           </View>
@@ -1293,7 +1303,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           {__DEV__ ? (
             <View style={styles.corpusBox}>
               <Text style={styles.ocrLabel}>
-                {`Corpus (${corpusCount}) — gabarito da foto:`}
+                {t('scanner.corpusLabel', { count: corpusCount })}
               </Text>
               <View style={styles.corpusRow}>
                 <TextInput
@@ -1314,7 +1324,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                   onPress={() => void handleSaveCorpus()}
                   disabled={!debugSnapshot?.photoUri || corpusBusy}
                 >
-                  <Text style={styles.corpusButtonText}>Salvar</Text>
+                  <Text style={styles.corpusButtonText}>
+                    {t('scanner.corpusSave')}
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[
@@ -1326,13 +1338,19 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                   disabled={corpusBusy}
                 >
                   <Text style={styles.corpusButtonText}>
-                    {corpusBusy ? '…' : 'Replay'}
+                    {corpusBusy ? '…' : t('scanner.corpusReplay')}
                   </Text>
                 </Pressable>
               </View>
               {replaySummary ? (
                 <Text style={styles.corpusResult}>
-                  {`${replaySummary.exact}/${replaySummary.total} exatos · ${replaySummary.wrong} errados · ${replaySummary.empty} sem leitura · ${replaySummary.error} erros`}
+                  {t('scanner.corpusSummary', {
+                    exact: replaySummary.exact,
+                    total: replaySummary.total,
+                    wrong: replaySummary.wrong,
+                    empty: replaySummary.empty,
+                    error: replaySummary.error,
+                  })}
                 </Text>
               ) : null}
             </View>
@@ -1348,7 +1366,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             onPress={dismissShotBanner}
             hitSlop={8}
             accessibilityRole='button'
-            accessibilityLabel='Fechar aviso'
+            accessibilityLabel={t('a11y.dismissBanner')}
           >
             <Text style={styles.shotBannerCloseText}>×</Text>
           </Pressable>
@@ -1363,7 +1381,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             <View style={styles.shotBannerInfo}>
               <Text style={styles.shotBannerTitle}>{shotBannerMessage}</Text>
               <Text style={styles.shotBannerSubtitle}>
-                Aproxime a câmera, evite reflexo e mantenha a carta reta.
+                {t('scanner.bannerHint')}
               </Text>
             </View>
           </View>
@@ -1374,7 +1392,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               disabled={isShooting}
             >
               <Text style={styles.shotBannerPrimaryActionText}>
-                Tentar de novo
+                {t('scanner.tryAgain')}
               </Text>
             </Pressable>
             <Pressable
@@ -1382,7 +1400,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               onPress={() => openManualEntry('banner')}
             >
               <Text style={styles.shotBannerSecondaryActionText}>
-                Digitar código
+                {t('scanner.typeCode')}
               </Text>
             </Pressable>
           </View>
@@ -1397,7 +1415,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             onPress={toggleTorch}
             disabled={!isCameraActive}
             accessibilityRole='button'
-            accessibilityLabel='Alternar lanterna'
+            accessibilityLabel={t('a11y.toggleTorch')}
           >
             <Text
               style={[
@@ -1408,7 +1426,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               {torchOn ? 'ON' : 'OFF'}
             </Text>
           </Pressable>
-          <Text style={styles.controlLabel}>LUZ</Text>
+          <Text style={styles.controlLabel}>{t('scanner.light')}</Text>
         </View>
 
         <View style={styles.shutterColumn}>
@@ -1420,7 +1438,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             onPress={() => void readCardOnce()}
             disabled={!canShoot || isShooting}
             accessibilityRole='button'
-            accessibilityLabel='Tirar foto e ler o código da carta'
+            accessibilityLabel={t('a11y.shoot')}
           >
             {isShooting ? (
               <ActivityIndicator size='small' color={colors.white} />
@@ -1430,7 +1448,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               </View>
             )}
           </Pressable>
-          <Text style={styles.shotLabel}>LER CARTA</Text>
+          <Text style={styles.shotLabel}>{t('scanner.readCard')}</Text>
         </View>
 
         <View style={styles.controlColumn}>
@@ -1438,11 +1456,11 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             style={styles.controlButton}
             onPress={() => openManualEntry('button')}
             accessibilityRole='button'
-            accessibilityLabel='Digitar código da carta'
+            accessibilityLabel={t('a11y.typeCodeA11y')}
           >
             <Text style={styles.controlButtonText}>123</Text>
           </Pressable>
-          <Text style={styles.controlLabel}>DIGITAR</Text>
+          <Text style={styles.controlLabel}>{t('scanner.type')}</Text>
         </View>
       </View>
 

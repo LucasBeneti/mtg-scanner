@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useAppT } from '../../i18n/useAppT';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { makeStyles } from '../../theme/makeStyles';
+import { describeError } from '../../i18n/describeError';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
 
@@ -24,6 +26,7 @@ export function AddToListSection({
   onSkip,
 }: AddToListSectionProps) {
   const { colors } = useTheme();
+  const t = useAppT();
   const styles = useStyles();
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,11 +43,7 @@ export function AddToListSection({
       setQuantity(1);
       setIsSubmitting(false);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível adicionar a carta à lista.',
-      );
+      setErrorMessage(describeError(error, t, 'errors.addCard'));
       setIsSubmitting(false);
     }
   };
@@ -65,25 +64,26 @@ export function AddToListSection({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Adicionar à lista</Text>
+      <Text style={styles.title}>{t('addToList.title')}</Text>
       <Text style={styles.listName} numberOfLines={1}>
         {listName}
       </Text>
 
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>{finishLabel}</Text>
-        <Text style={styles.metaText}>{unitPriceLabel} / cópia</Text>
+        <Text style={styles.metaText}>
+          {t('addToList.perCopy', { price: unitPriceLabel })}
+        </Text>
       </View>
 
       {existingQuantity > 0 ? (
         <Text style={styles.existingText}>
-          Já na lista: {existingQuantity}. Adicionar vai somar à quantidade
-          existente.
+          {t('addToList.alreadyInList', { count: existingQuantity })}
         </Text>
       ) : null}
 
       <View style={styles.quantityRow}>
-        <Text style={styles.quantityLabel}>Quantidade</Text>
+        <Text style={styles.quantityLabel}>{t('addToList.quantity')}</Text>
 
         <View style={styles.stepper}>
           <Pressable
@@ -94,7 +94,7 @@ export function AddToListSection({
             onPress={decrement}
             disabled={quantity === 1 || isSubmitting}
             accessibilityRole='button'
-            accessibilityLabel='Diminuir quantidade'
+            accessibilityLabel={t('a11y.decrement')}
             hitSlop={8}
           >
             <Text style={styles.stepperButtonText}>−</Text>
@@ -111,7 +111,7 @@ export function AddToListSection({
             onPress={increment}
             disabled={quantity === MAX_QUANTITY || isSubmitting}
             accessibilityRole='button'
-            accessibilityLabel='Aumentar quantidade'
+            accessibilityLabel={t('a11y.increment')}
             hitSlop={8}
           >
             <Text style={styles.stepperButtonText}>+</Text>
@@ -129,13 +129,13 @@ export function AddToListSection({
           onPress={() => void handleAdd()}
           disabled={isSubmitting}
           accessibilityRole='button'
-          accessibilityLabel='Adicionar à lista'
+          accessibilityLabel={t('addToList.title')}
           accessibilityState={{ disabled: isSubmitting }}
         >
           {isSubmitting ? (
             <ActivityIndicator size='small' color={colors.onJade} />
           ) : (
-            <Text style={styles.addButtonText}>Adicionar</Text>
+            <Text style={styles.addButtonText}>{t('common.add')}</Text>
           )}
         </Pressable>
 
@@ -145,7 +145,7 @@ export function AddToListSection({
           disabled={isSubmitting}
           accessibilityRole='button'
         >
-          <Text style={styles.skipButtonText}>Pular</Text>
+          <Text style={styles.skipButtonText}>{t('common.skip')}</Text>
         </Pressable>
       </View>
     </View>

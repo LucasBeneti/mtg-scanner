@@ -369,7 +369,7 @@ export async function addCardToList(input: AddCardToListInput): Promise<void> {
   const quantity = Math.floor(input.quantity);
 
   if (!Number.isFinite(quantity) || quantity < 1) {
-    throw new Error('A quantidade deve ser pelo menos 1.');
+    throw new Error('Quantity must be at least 1.');
   }
 
   const availableFinishes = getAvailableFinishes(input.card);
@@ -379,7 +379,7 @@ export async function addCardToList(input: AddCardToListInput): Promise<void> {
     !availableFinishes.includes(input.finish)
   ) {
     throw new Error(
-      `O acabamento "${input.finish}" não está disponível para ${input.card.name}.`,
+      `Finish "${input.finish}" is not available for ${input.card.name}.`,
     );
   }
 
@@ -569,11 +569,11 @@ export async function setItemPriceOverride({
   const normalizedPrice = Math.round(priceUsdCents);
 
   if (!Number.isFinite(normalizedPrice) || normalizedPrice < 0) {
-    throw new InvalidPriceOverrideError('O preço não pode ser negativo.');
+    throw new InvalidPriceOverrideError('NEGATIVE');
   }
 
   if (normalizedPrice > MAX_PRICE_OVERRIDE_USD_CENTS) {
-    throw new InvalidPriceOverrideError('Preço acima do limite permitido.');
+    throw new InvalidPriceOverrideError('ABOVE_LIMIT');
   }
 
   const normalizedNote = normalizePriceOverrideNote(note ?? '');

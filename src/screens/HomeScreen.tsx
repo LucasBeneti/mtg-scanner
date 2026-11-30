@@ -13,6 +13,7 @@ import { ListNameModal } from '../components/list/ListNameModal';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
 import { useListSummaries } from '../hooks/useListSummaries';
+import { useAppT } from '../i18n/useAppT';
 import { track } from '../services/analytics';
 import { createList } from '../services/listsRepository';
 import { makeStyles } from '../theme/makeStyles';
@@ -23,6 +24,7 @@ import type { ListSummary } from '../types/list';
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const t = useAppT();
   const { summaries, isLoading, error, reload } = useListSummaries(3);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const { colors } = useTheme();
@@ -97,17 +99,14 @@ export function HomeScreen() {
               onPress={openPreferences}
               hitSlop={8}
               accessibilityRole='button'
-              accessibilityLabel='Abrir preferências'
+              accessibilityLabel={t('a11y.openPreferences')}
             >
-              <Text style={styles.brandAction}>AJUSTES</Text>
+              <Text style={styles.brandAction}>{t('home.settingsShort')}</Text>
             </Pressable>
           </View>
 
-          <Text style={styles.title}>Minhas{'\n'}listas</Text>
-          <Text style={styles.subtitle}>
-            Organize as cartas que você já escaneou e acompanhe o valor da sua
-            coleção.
-          </Text>
+          <Text style={styles.title}>{t('home.title')}</Text>
+          <Text style={styles.subtitle}>{t('home.subtitle')}</Text>
         </View>
 
         <View style={styles.actions}>
@@ -118,9 +117,9 @@ export function HomeScreen() {
             ]}
             onPress={() => setIsCreateModalOpen(true)}
             accessibilityRole='button'
-            accessibilityLabel='Criar nova lista'
+            accessibilityLabel={t('a11y.createNewList')}
           >
-            <Text style={styles.primaryButtonText}>Nova lista</Text>
+            <Text style={styles.primaryButtonText}>{t('home.newList')}</Text>
             <Text style={styles.primaryButtonArrow}>→</Text>
           </Pressable>
 
@@ -131,12 +130,14 @@ export function HomeScreen() {
             ]}
             onPress={openScanner}
             accessibilityRole='button'
-            accessibilityLabel='Escanear cartas sem uma lista'
+            accessibilityLabel={t('a11y.scanWithoutList')}
           >
             <View style={styles.secondaryInfo}>
-              <Text style={styles.secondaryButtonText}>Escanear agora</Text>
+              <Text style={styles.secondaryButtonText}>
+                {t('home.scanNow')}
+              </Text>
               <Text style={styles.secondaryButtonHint}>
-                Consulta rápida, sem lista
+                {t('home.scanNowHint')}
               </Text>
             </View>
             <Text style={styles.secondaryArrow}>→</Text>
@@ -144,15 +145,15 @@ export function HomeScreen() {
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Listas recentes</Text>
+          <Text style={styles.sectionTitle}>{t('home.recentLists')}</Text>
           {summaries.length > 0 ? (
             <Pressable
               onPress={() => router.push('/lists')}
               accessibilityRole='button'
-              accessibilityLabel='Ver todas as listas'
+              accessibilityLabel={t('a11y.viewAllLists')}
               hitSlop={8}
             >
-              <Text style={styles.sectionLink}>VER TODAS</Text>
+              <Text style={styles.sectionLink}>{t('home.viewAll')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -160,7 +161,7 @@ export function HomeScreen() {
         {isLoading ? (
           <View style={styles.stateCard}>
             <ActivityIndicator size='small' color={colors.jade} />
-            <Text style={styles.stateText}>Carregando listas...</Text>
+            <Text style={styles.stateText}>{t('common.loadingLists')}</Text>
           </View>
         ) : error ? (
           <View style={styles.stateCard}>
@@ -170,16 +171,13 @@ export function HomeScreen() {
               onPress={() => void reload()}
               accessibilityRole='button'
             >
-              <Text style={styles.retryButtonText}>Tentar novamente</Text>
+              <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
             </Pressable>
           </View>
         ) : summaries.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Nenhuma lista ainda</Text>
-            <Text style={styles.emptyText}>
-              Crie sua primeira lista para organizar as cartas que você
-              escanear.
-            </Text>
+            <Text style={styles.emptyTitle}>{t('lists.emptyTitle')}</Text>
+            <Text style={styles.emptyText}>{t('home.emptyText')}</Text>
           </View>
         ) : (
           <View style={styles.listStack}>
@@ -199,12 +197,12 @@ export function HomeScreen() {
             style={styles.footerRow}
             onPress={openAbout}
             accessibilityRole='button'
-            accessibilityLabel='Sobre o app, como funciona, FAQ e créditos'
+            accessibilityLabel={t('a11y.openAbout')}
           >
             <View style={styles.footerInfo}>
-              <Text style={styles.footerTitle}>Sobre o app</Text>
+              <Text style={styles.footerTitle}>{t('home.aboutTitle')}</Text>
               <Text style={styles.footerHint}>
-                Como funciona, FAQ e créditos
+                {t('home.aboutHint')}
               </Text>
             </View>
             <Text style={styles.footerArrow}>→</Text>
@@ -214,8 +212,8 @@ export function HomeScreen() {
 
       {isCreateModalOpen ? (
         <ListNameModal
-          title='Nova lista'
-          confirmLabel='Criar'
+          title={t('home.newList')}
+          confirmLabel={t('common.create')}
           onClose={() => setIsCreateModalOpen(false)}
           onSubmit={handleCreateList}
         />

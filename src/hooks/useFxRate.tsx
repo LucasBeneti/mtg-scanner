@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
+import { useAppT } from '../i18n/useAppT';
 import {
   FX_TTL_MS,
   getCachedRate,
@@ -42,6 +43,7 @@ function isExpired(rate: FxRate | null): boolean {
 }
 
 export function FxRateProvider({ children }: { children: React.ReactNode }) {
+  const t = useAppT();
   const [rate, setRate] = useState<FxRate | null>(null);
   const [currency, setCurrencyState] = useState<Currency>('USD');
   const [isLoading, setIsLoading] = useState(false);
@@ -89,14 +91,14 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
           setError(null);
         } else {
           setIsStale(true);
-          setError('Não foi possível buscar a cotação.');
+          setError(t('errors.loadRate'));
         }
 
         return next;
       } catch (fetchError) {
         console.warn('[fx] falha ao carregar cotação', fetchError);
         if (mountedRef.current) {
-          setError('Não foi possível buscar a cotação.');
+          setError(t('errors.loadRate'));
         }
         return null;
       } finally {
@@ -106,7 +108,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [],
+    [t],
   );
 
   // Carrega a preferência e a cotação cacheada no boot.

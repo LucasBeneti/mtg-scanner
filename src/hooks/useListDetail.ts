@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import { getListDetail, touchListAccess } from '../services/listsRepository';
 import type { ListDetail } from '../types/list';
 
@@ -11,6 +12,7 @@ interface UseListDetailResult {
 }
 
 export function useListDetail(listId: number | null): UseListDetailResult {
+  const t = useAppT();
   const [detail, setDetail] = useState<ListDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +34,11 @@ export function useListDetail(listId: number | null): UseListDetailResult {
       setDetail(result);
     } catch (loadError) {
       console.warn('[lists] falha ao carregar lista', loadError);
-      setError('Não foi possível carregar esta lista.');
+      setError(t('errors.loadList'));
     } finally {
       setIsLoading(false);
     }
-  }, [loadDetail]);
+  }, [loadDetail, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -54,7 +56,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
           console.warn('[lists] falha ao carregar lista', loadError);
 
           if (active) {
-            setError('Não foi possível carregar esta lista.');
+            setError(t('errors.loadList'));
           }
         } finally {
           if (active) {
@@ -66,7 +68,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
       return () => {
         active = false;
       };
-    }, [loadDetail]),
+    }, [loadDetail, t]),
   );
 
   return { detail, isLoading, error, reload };

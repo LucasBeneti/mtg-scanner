@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import {
   Animated,
   Image,
@@ -55,15 +56,6 @@ interface FinishPriceItem {
   available: boolean;
 }
 
-const RARITY_LABELS: Record<ScryfallCard['rarity'], string> = {
-  common: 'Comum',
-  uncommon: 'Incomum',
-  rare: 'Rara',
-  mythic: 'Mítica',
-  special: 'Especial',
-  bonus: 'Bônus',
-};
-
 export const CARD_PEEK_HANDLE_HEIGHT = 16;
 export const CARD_PEEK_ROW_HEIGHT = 64;
 
@@ -111,6 +103,7 @@ export function CardResultSheet({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { format } = useMoney();
+  const t = useAppT();
   const styles = useStyles();
 
   const [finishSelection, setFinishSelection] = useState<{
@@ -243,21 +236,21 @@ export function CardResultSheet({
   const finishes: FinishPriceItem[] = [
     {
       key: 'normal',
-      label: 'Normal',
+      label: t('finish.normal'),
       usd: card.prices.usd,
       eur: card.prices.eur,
       available: isFinishAvailable('normal'),
     },
     {
       key: 'foil',
-      label: 'Foil',
+      label: t('finish.foil'),
       usd: card.prices.usd_foil,
       eur: card.prices.eur_foil,
       available: isFinishAvailable('foil'),
     },
     {
       key: 'etched',
-      label: 'Etched / Surge',
+      label: t('finish.etched'),
       usd: card.prices.usd_etched,
       eur: card.prices.eur_etched ?? null,
       available: isFinishAvailable('etched'),
@@ -324,7 +317,7 @@ export function CardResultSheet({
           style={styles.peekRow}
           onPress={onExpand}
           accessibilityRole='button'
-          accessibilityLabel='Ver detalhes da última carta lida'
+          accessibilityLabel={t('a11y.openCardDetails')}
         >
           {imageSource && !imageFailed ? (
             <Image
@@ -348,7 +341,7 @@ export function CardResultSheet({
               {activeFinish.label} •{' '}
               {activeFinish.usd
                 ? format(parseUsdToCents(activeFinish.usd))
-                : 'Sem cotação'}
+                : t('common.noPrice')}
             </Text>
           </View>
 
@@ -378,7 +371,7 @@ export function CardResultSheet({
             onPress={onCollapse}
             accessibilityRole='button'
             accessibilityState={{ expanded }}
-            accessibilityLabel='Recolher detalhes da carta'
+            accessibilityLabel={t('a11y.collapseCard')}
           >
             <View style={styles.handle} />
           </Pressable>
@@ -407,7 +400,9 @@ export function CardResultSheet({
               />
             ) : (
               <View style={[styles.cardImage, styles.cardImagePlaceholder]}>
-                <Text style={styles.placeholderText}>Sem imagem</Text>
+                <Text style={styles.placeholderText}>
+                  {t('cardSheet.noImage')}
+                </Text>
               </View>
             )}
 
@@ -427,7 +422,7 @@ export function CardResultSheet({
               <View style={styles.badgesRow}>
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>
-                    {RARITY_LABELS[card.rarity] ?? card.rarity}
+                    {t(`rarity.${card.rarity}`)}
                   </Text>
                 </View>
                 <View
@@ -441,7 +436,9 @@ export function CardResultSheet({
                       fromCache ? styles.cacheBadgeText : styles.apiBadgeText
                     }
                   >
-                    {fromCache ? 'CACHE SQLITE' : 'API SCRYFALL'}
+                    {fromCache
+                      ? t('cardSheet.cacheBadge')
+                      : t('cardSheet.apiBadge')}
                   </Text>
                 </View>
               </View>
@@ -453,7 +450,7 @@ export function CardResultSheet({
           {/* Destaque do preço selecionado */}
           <View style={styles.mainPriceBox}>
             <Text style={styles.mainPriceLabel}>
-              Cotação Scryfall ({activeFinish.label})
+              {t('cardSheet.scryfallPrice', { finish: activeFinish.label })}
             </Text>
             <Text
               style={styles.mainPriceValue}
@@ -463,18 +460,18 @@ export function CardResultSheet({
             >
               {activeFinish.usd
                 ? format(parseUsdToCents(activeFinish.usd))
-                : 'Sem cotação'}
+                : t('common.noPrice')}
             </Text>
             {activeFinish.eur ? (
               <Text style={styles.secondaryPriceValue}>
-                Cardmarket (EUR): € {activeFinish.eur}
+                {t('cardSheet.cardmarketPrice', { price: activeFinish.eur })}
               </Text>
             ) : null}
           </View>
 
           {/* Seletor de acabamento mostrando todos os preços disponíveis */}
           <Text style={styles.sectionTitle}>
-            Escolha o acabamento da sua carta:
+            {t('cardSheet.chooseFinish')}
           </Text>
           <View style={styles.finishGrid}>
             {finishes.map((item) => {
@@ -494,11 +491,12 @@ export function CardResultSheet({
                   }}
                   disabled={!item.available}
                   accessibilityRole='button'
-                  accessibilityLabel={`${item.label}, ${
-                    item.usd
+                  accessibilityLabel={t('a11y.finishWithPrice', {
+                    finish: item.label,
+                    price: item.usd
                       ? format(parseUsdToCents(item.usd))
-                      : 'sem cotação'
-                  }`}
+                      : t('common.noPrice'),
+                  })}
                   accessibilityState={{
                     disabled: !item.available,
                     selected: isSelected,
@@ -540,7 +538,7 @@ export function CardResultSheet({
               unitPriceLabel={
                 activeFinish.usd
                   ? format(parseUsdToCents(activeFinish.usd))
-                  : 'Sem cotação'
+                  : t('common.noPrice')
               }
               existingQuantity={existingQuantities?.[activeFinish.key] ?? 0}
               onAdd={(quantity) =>
@@ -556,14 +554,16 @@ export function CardResultSheet({
           {/* Texto Oracle / Regras */}
           {oracleText ? (
             <View style={styles.oracleBox}>
-              <Text style={styles.oracleTitle}>Texto da Carta (Oracle)</Text>
+              <Text style={styles.oracleTitle}>
+                {t('cardSheet.oracleTitle')}
+              </Text>
               <Text style={styles.oracleText}>{oracleText}</Text>
             </View>
           ) : null}
         </ScrollView>
 
         <Pressable style={styles.closeButton} onPress={onCollapse}>
-          <Text style={styles.closeButtonText}>Recolher</Text>
+          <Text style={styles.closeButtonText}>{t('cardSheet.collapse')}</Text>
         </Pressable>
       </Animated.View>
     </View>

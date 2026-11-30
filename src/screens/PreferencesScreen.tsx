@@ -1,23 +1,36 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
+import { useAppT } from '../i18n/useAppT';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
+import { useLocale } from '../i18n/LocaleProvider';
 import { track } from '../services/analytics';
 import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { ThemeMode } from '../theme/tokens';
+import type { AppLocale } from '../i18n';
 
-const MODES: { value: ThemeMode; label: string }[] = [
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Escuro' },
+const MODES: { value: ThemeMode }[] = [
+  { value: 'light' },
+  { value: 'dark' },
+];
+
+type LanguageOption = AppLocale | null;
+
+const LANGUAGE_OPTIONS: { value: LanguageOption; label: string }[] = [
+  { value: null, label: 'system' },
+  { value: 'pt-BR', label: 'Português (BR)' },
+  { value: 'en-US', label: 'English' },
 ];
 
 export function PreferencesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const t = useAppT();
   const { mode, setMode } = useTheme();
+  const { override, setOverride } = useLocale();
   const styles = useStyles();
 
   const handleGoBack = () => {
@@ -34,6 +47,18 @@ export function PreferencesScreen() {
     track('theme changed', { mode: next });
     setMode(next);
   };
+
+  const selectLanguage = (next: LanguageOption, label: string) => {
+    if (next === override) return;
+
+    track('locale changed', { locale: next ?? 'system' });
+    setOverride(next);
+  };
+
+  const previewValue = t('preferences.previewMeta', {
+    count: 112,
+    value: 'US$ 1.284,50',
+  });
 
   return (
     <View style={styles.container}>
@@ -53,29 +78,71 @@ export function PreferencesScreen() {
           style={styles.backButton}
           onPress={handleGoBack}
           accessibilityRole='button'
-          accessibilityLabel='Voltar'
+          accessibilityLabel={t('a11y.back')}
         >
-          <Text style={styles.backButtonText}>← Voltar</Text>
+          <Text style={styles.backButtonText}>{t('common.backArrow')}</Text>
         </Pressable>
 
         <Text style={styles.title} accessibilityRole='header'>
-          Preferências
+          {t('preferences.title')}
         </Text>
-        <Text style={styles.intro}>
-          Ajuste a aparência do app. A escolha fica salva neste aparelho.
-        </Text>
+        <Text style={styles.intro}>{t('preferences.intro')}</Text>
 
         <Text style={styles.sectionLabel} accessibilityRole='header'>
-          Aparência
+          {t('preferences.language')}
         </Text>
 
         <View
           style={styles.segmented}
           accessibilityRole='radiogroup'
-          accessibilityLabel='Aparência do aplicativo'
+          accessibilityLabel={t('a11y.languageGroup')}
+        >
+          {LANGUAGE_OPTIONS.map((option) => {
+            const isActive = option.value === override;
+            const label =
+              option.label === 'system'
+                ? t('preferences.systemOption')
+                : option.label;
+
+            return (
+              <Pressable
+                key={option.label}
+                style={[styles.segment, isActive && styles.segmentActive]}
+                onPress={() => selectLanguage(option.value, option.label)}
+                accessibilityRole='radio'
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={label}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    isActive && styles.segmentTextActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.sectionLabel} accessibilityRole='header'>
+          {t('preferences.appearance')}
+        </Text>
+
+        <View
+          style={styles.segmented}
+          accessibilityRole='radiogroup'
+          accessibilityLabel={t('a11y.appearanceGroup')}
         >
           {MODES.map((option) => {
             const isActive = option.value === mode;
+            const label = t(
+              option.value === 'light'
+                ? 'preferences.light'
+                : 'preferences.dark',
+            );
+            const a11yMode = label.toLowerCase();
 
             return (
               <Pressable
@@ -84,7 +151,7 @@ export function PreferencesScreen() {
                 onPress={() => selectMode(option.value)}
                 accessibilityRole='radio'
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={`Tema ${option.label.toLowerCase()}`}
+                accessibilityLabel={t('a11y.theme', { mode: a11yMode })}
               >
                 <Text
                   style={[
@@ -92,7 +159,7 @@ export function PreferencesScreen() {
                     isActive && styles.segmentTextActive,
                   ]}
                 >
-                  {option.label}
+                  {label}
                 </Text>
               </Pressable>
             );
@@ -100,12 +167,9 @@ export function PreferencesScreen() {
         </View>
 
         <View style={styles.previewCard}>
-          <Text style={styles.previewLabel}>Prévia</Text>
+          <Text style={styles.previewLabel}>{t('preferences.preview')}</Text>
           <Text style={styles.previewName}>Commander — Atraxa</Text>
-          <Text style={styles.previewMeta}>
-            112 cartas ·{' '}
-            <Text style={styles.previewValue}>US$ 1.284,50</Text>
-          </Text>
+          <Text style={styles.previewMeta}>{previewValue}</Text>
         </View>
       </ScrollView>
     </View>

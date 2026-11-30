@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.mtgscanner.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "O MTG Scanner precisa da câmera para ler o código da edição e número da carta."
+        "CFBundleAllowMixedLocalizations": true,
+        "NSCameraUsageDescription": "MTG Scanner needs the camera to read the set code and the card's collector number."
       }
     },
     "android": {
@@ -47,7 +48,13 @@
       ],
       "expo-router",
       "expo-status-bar",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false,
+          "supportedLocales": ["en-US", "pt-BR"]
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -67,6 +74,10 @@
       "eas": {
         "projectId": "34c9ef0f-3b7f-49f0-bd8a-dd0b33c4dc6b"
       }
+    },
+    "locales": {
+      "en-US": "./locales/app-en-US.json",
+      "pt-BR": "./locales/app-pt-BR.json"
     },
     "owner": "lucasbeneti"
   }

@@ -187,6 +187,9 @@ export interface AnalyticsEvents {
   'theme changed': {
     mode: 'light' | 'dark';
   };
+  'locale changed': {
+    locale: 'en-US' | 'pt-BR' | 'system';
+  };
   'prices refreshed': {
     list_id: number;
     item_count: number;

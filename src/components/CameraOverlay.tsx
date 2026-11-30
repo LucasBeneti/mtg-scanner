@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppT } from '../i18n/useAppT';
 import { StyleSheet, Text, View } from 'react-native';
 import { collectorBoxRect } from '../services/shotGeometry';
 import { fonts, scannerColors as colors } from '../theme/tokens';
@@ -15,6 +16,8 @@ interface CameraOverlayProps {
  * retângulo.
  */
 export function CameraOverlay({ frame }: CameraOverlayProps) {
+  const t = useAppT();
+
   if (!frame) {
     return null;
   }
@@ -27,9 +30,9 @@ export function CameraOverlay({ frame }: CameraOverlayProps) {
         style={[styles.topHintWrapper, { top: Math.max(8, frame.y - 72) }]}
       >
         <View style={styles.topHintContainer}>
-          <Text style={styles.topHintTitle}>Encaixe a carta na moldura</Text>
+          <Text style={styles.topHintTitle}>{t('scanner.frameTitle')}</Text>
           <Text style={styles.topHintSubtitle}>
-            Preencha a caixa vermelha com o código
+            {t('scanner.frameSubtitle')}
           </Text>
         </View>
       </View>

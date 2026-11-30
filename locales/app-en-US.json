@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "MTG Scanner",
+    "NSCameraUsageDescription": "MTG Scanner needs the camera to read the set code and the card's collector number."
+  },
+  "android": {
+    "app_name": "MTG Scanner"
+  }
+}

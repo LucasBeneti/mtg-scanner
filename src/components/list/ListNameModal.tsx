@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAppT } from '../../i18n/useAppT';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { describeError } from '../../i18n/describeError';
 import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
@@ -32,6 +34,7 @@ export function ListNameModal({
   onSubmit,
 }: ListNameModalProps) {
   const insets = useSafeAreaInsets();
+  const t = useAppT();
   const [name, setName] = useState(initialValue ?? '');
   const { colors } = useTheme();
   const styles = useStyles();
@@ -47,11 +50,7 @@ export function ListNameModal({
       setIsSubmitting(true);
       await onSubmit(normalizedName);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível salvar a lista.',
-      );
+      setErrorMessage(describeError(error, t, 'errors.saveList'));
       setIsSubmitting(false);
     }
   };
@@ -88,7 +87,7 @@ export function ListNameModal({
           <View style={styles.card}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.description}>
-              Dê um nome para identificar esta lista.
+              {t('lists.nameDescription')}
             </Text>
 
             <TextInput
@@ -98,7 +97,7 @@ export function ListNameModal({
                 setName(text);
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder='Ex: Cartas para vender'
+              placeholder={t('lists.namePlaceholder')}
               placeholderTextColor={colors.muted}
               selectionColor={colors.jade}
               maxLength={MAX_LIST_NAME_LENGTH}
@@ -107,7 +106,7 @@ export function ListNameModal({
               returnKeyType='done'
               editable={!isSubmitting}
               onSubmitEditing={() => void handleSubmit()}
-              accessibilityLabel='Nome da lista'
+              accessibilityLabel={t('a11y.listName')}
             />
 
             <View style={styles.inputMetaRow}>
@@ -127,7 +126,9 @@ export function ListNameModal({
                 disabled={isSubmitting}
                 accessibilityRole='button'
               >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
+                <Text style={styles.cancelButtonText}>
+                {t('common.cancel')}
+              </Text>
               </Pressable>
 
               <Pressable

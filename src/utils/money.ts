@@ -19,36 +19,51 @@ export function parseUsdToCents(
   return Math.round(amount * 100);
 }
 
+/** Formatters de moeda são caros: cacheia por locale + moeda. */
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+
+function getCurrencyFormatter(locale: string, currency: string) {
+  const key = `${locale}:${currency}`;
+  let formatter = currencyFormatters.get(key);
+
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'symbol',
+    });
+    currencyFormatters.set(key, formatter);
+  }
+
+  return formatter;
+}
+
 /**
- * Formata centavos com o símbolo informado no padrão brasileiro: R$ 1.234,56.
+ * Formata centavos na moeda informada, seguindo o locale ativo:
+ * pt-BR → "US$ 1.234,56"; en-US → "$1,234.56".
  */
 export function formatCurrencyCents(
   cents: number | null,
-  symbol: string,
+  currency: 'USD' | 'BRL',
+  locale: string,
 ): string {
   if (cents == null) return '—';
 
-  const absolute = Math.abs(cents);
-  const integerPart = Math.floor(absolute / 100).toString();
-  const decimalPart = (absolute % 100).toString().padStart(2, '0');
-  const withThousands = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const sign = cents < 0 ? '-' : '';
-
-  return `${symbol} ${sign}${withThousands},${decimalPart}`;
+  return getCurrencyFormatter(locale, currency).format(cents / 100);
 }
 
 /**
- * Formata centavos em USD no padrão brasileiro: US$ 1.234,56.
+ * Formata centavos em USD no padrão do locale ativo.
  */
-export function formatUsdCents(cents: number | null): string {
-  return formatCurrencyCents(cents, 'US$');
+export function formatUsdCents(cents: number | null, locale: string): string {
+  return formatCurrencyCents(cents, 'USD', locale);
 }
 
 /**
- * Formata centavos em BRL no padrão brasileiro: R$ 1.234,56.
+ * Formata centavos em BRL no padrão do locale ativo.
  */
-export function formatBrlCents(cents: number | null): string {
-  return formatCurrencyCents(cents, 'R$');
+export function formatBrlCents(cents: number | null, locale: string): string {
+  return formatCurrencyCents(cents, 'BRL', locale);
 }
 
 /**
@@ -78,22 +93,39 @@ export function convertBrlCentsToUsdCents(
 }
 
 /**
- * Formata a taxa em micros com 4 casas: 5666600 -> "5,6666".
+ * Formata a taxa em micros com 4 casas, seguindo o locale: 5666600 ->
+ * "5,6666" em pt-BR, "5.6666" em en-US.
  */
-export function formatRateMicros(rateMicros: number): string {
-  return (rateMicros / 1_000_000).toFixed(4).replace('.', ',');
+export function formatRateMicros(rateMicros: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(rateMicros / 1_000_000);
 }
 
 /**
- * Formata a data de referência da cotação (YYYY-MM-DD) como "DD/MM".
+ * Formata a data de referência da cotação (YYYY-MM-DD) no formato curto do
+ * locale: "30/11" em pt-BR, "11/30" em en-US.
  */
-export function formatRateDate(rateDate: string | null): string | null {
+export function formatRateDate(
+  rateDate: string | null,
+  locale: string,
+): string | null {
   if (!rateDate) return null;
 
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(rateDate);
   if (!match) return null;
 
-  return `${match[3]}/${match[2]}`;
+  const date = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
+
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+  }).format(date);
 }
 
 /**

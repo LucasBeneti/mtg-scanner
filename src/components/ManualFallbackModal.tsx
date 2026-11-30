@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAppT } from '../i18n/useAppT';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -33,6 +34,7 @@ export function ManualFallbackModal({
   onSubmit,
 }: ManualFallbackModalProps) {
   const insets = useSafeAreaInsets();
+  const t = useAppT();
   // O pai remonta o modal a cada abertura, então o estado nasce com o código
   // lido: corrigir uma letra é bem mais rápido do que digitar tudo de novo.
   const [inputValue, setInputValue] = useState(initialValue ?? '');
@@ -44,9 +46,7 @@ export function ManualFallbackModal({
     const parsed = parseManualInput(inputValue);
     if (!parsed) {
       track('manual entry rejected', { error_kind: 'invalid_format' });
-      setValidationError(
-        'Digite a sigla da edição (3-4 letras) e o número. Ex: FDN 125 ou BLB 64'
-      );
+      setValidationError(t('manual.invalidFormat'));
       return;
     }
     track('manual entry submitted', { valid: true });
@@ -58,7 +58,7 @@ export function ManualFallbackModal({
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType='fade'
       transparent={true}
       onRequestClose={onClose}
     >
@@ -73,21 +73,16 @@ export function ManualFallbackModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.card}>
-          <Text style={styles.title}>Busca Manual por Código</Text>
+          <Text style={styles.title}>{t('manual.title')}</Text>
 
           <View style={styles.reasonBox}>
-            <Text style={styles.reasonTitle}>
-              Por que a leitura automática pode não funcionar?
-            </Text>
+            <Text style={styles.reasonTitle}>{t('manual.whyTitle')}</Text>
             <Text style={styles.reasonText}>
-              {reasonMessage ??
-                '• Reflexo forte em cartas Foil ou sleeve brilhante\n• Cartas antigas (pré-2015) sem sigla de 3 letras no rodapé\n• Pouca iluminação ou foco ainda ajustando'}
+              {reasonMessage ?? t('manual.whyDefault')}
             </Text>
           </View>
 
-          <Text style={styles.inputLabel}>
-            Código da Edição + Número do Colecionador
-          </Text>
+          <Text style={styles.inputLabel}>{t('manual.inputLabel')}</Text>
           <TextInput
             style={styles.input}
             value={inputValue}
@@ -95,9 +90,9 @@ export function ManualFallbackModal({
               setInputValue(text);
               if (validationError) setValidationError(null);
             }}
-            placeholder="Ex: FDN 125 ou BLB 64"
+            placeholder={t('manual.placeholder')}
             placeholderTextColor={colors.muted}
-            autoCapitalize="characters"
+            autoCapitalize='characters'
             autoCorrect={false}
             autoFocus={true}
             onSubmitEditing={handleConfirm}
@@ -109,10 +104,12 @@ export function ManualFallbackModal({
 
           <View style={styles.actionsRow}>
             <Pressable style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.cancelButtonText}>Voltar à câmera</Text>
+              <Text style={styles.cancelButtonText}>
+                {t('manual.backToCamera')}
+              </Text>
             </Pressable>
             <Pressable style={styles.submitButton} onPress={handleConfirm}>
-              <Text style={styles.submitButtonText}>Buscar Preço</Text>
+              <Text style={styles.submitButtonText}>{t('manual.lookup')}</Text>
             </Pressable>
           </View>
         </View>

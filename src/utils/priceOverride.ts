@@ -6,10 +6,26 @@ export const MAX_PRICE_OVERRIDE_USD_CENTS = 9_900_000_000;
 
 export const MAX_PRICE_OVERRIDE_NOTE_LENGTH = 120;
 
+export type PriceOverrideErrorCode =
+  | 'EMPTY'
+  | 'INVALID'
+  | 'NEGATIVE'
+  | 'RATE_UNAVAILABLE'
+  | 'NOTE_TOO_LONG'
+  | 'ABOVE_LIMIT';
+
 export class InvalidPriceOverrideError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly code: PriceOverrideErrorCode;
+  readonly params: Record<string, unknown>;
+
+  constructor(
+    code: PriceOverrideErrorCode,
+    params: Record<string, unknown> = {},
+  ) {
+    super(`Invalid price override: ${code}`);
     this.name = 'InvalidPriceOverrideError';
+    this.code = code;
+    this.params = params;
   }
 }
 
@@ -21,9 +37,9 @@ export function normalizePriceOverrideNote(raw: string): string | null {
   }
 
   if (note.length > MAX_PRICE_OVERRIDE_NOTE_LENGTH) {
-    throw new InvalidPriceOverrideError(
-      `A observação deve ter no máximo ${MAX_PRICE_OVERRIDE_NOTE_LENGTH} caracteres.`,
-    );
+    throw new InvalidPriceOverrideError('NOTE_TOO_LONG', {
+      max: MAX_PRICE_OVERRIDE_NOTE_LENGTH,
+    });
   }
 
   return note;
@@ -50,17 +66,17 @@ export function parsePriceInputToUsdCents(
   const trimmed = raw.trim();
 
   if (!trimmed) {
-    throw new InvalidPriceOverrideError('Informe um preço.');
+    throw new InvalidPriceOverrideError('EMPTY');
   }
 
   const amount = Number(normalizeDecimalInput(trimmed));
 
   if (!Number.isFinite(amount)) {
-    throw new InvalidPriceOverrideError('Preço inválido.');
+    throw new InvalidPriceOverrideError('INVALID');
   }
 
   if (amount < 0) {
-    throw new InvalidPriceOverrideError('O preço não pode ser negativo.');
+    throw new InvalidPriceOverrideError('NEGATIVE');
   }
 
   const typedCents = Math.round(amount * 100);
@@ -69,9 +85,7 @@ export function parsePriceInputToUsdCents(
 
   if (currency === 'BRL') {
     if (rateMicros == null || rateMicros <= 0) {
-      throw new InvalidPriceOverrideError(
-        'Cotação do dólar indisponível para converter o preço.',
-      );
+      throw new InvalidPriceOverrideError('RATE_UNAVAILABLE');
     }
 
     usdCents = convertBrlCentsToUsdCents(typedCents, rateMicros);
@@ -83,7 +97,7 @@ export function parsePriceInputToUsdCents(
   }
 
   if (usdCents > MAX_PRICE_OVERRIDE_USD_CENTS) {
-    throw new InvalidPriceOverrideError('Preço acima do limite permitido.');
+    throw new InvalidPriceOverrideError('ABOVE_LIMIT');
   }
 
   return usdCents;

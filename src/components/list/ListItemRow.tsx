@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAppT } from '../../i18n/useAppT';
 import {
   ActivityIndicator,
   Image,
@@ -13,7 +14,6 @@ import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
 import type { CardListItem } from '../../types/list';
-import { getFinishLabel } from '../../utils/finish';
 import { getEffectiveUnitPriceUsdCents } from '../../utils/listPrice';
 
 interface ListItemRowProps {
@@ -35,6 +35,7 @@ export const ListItemRow = React.memo(function ListItemRow({
 }: ListItemRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const { format, formatLineTotal } = useMoney();
+  const t = useAppT();
   const { colors } = useTheme();
   const styles = useStyles();
   const imageSource = getCardImageSourceFromUri(item.snapshot.imageUriNormal);
@@ -49,12 +50,12 @@ export const ListItemRow = React.memo(function ListItemRow({
       ? format(currentPrice)
       : entryPrice != null
         ? format(entryPrice)
-        : 'Sem cotação';
+        : t('common.noPrice');
   const priceSuffixLabel =
     hasOverride || currentPrice != null
-      ? '/ un.'
+      ? t('common.perUnit')
       : entryPrice != null
-        ? '/ un. (entrada)'
+        ? t('common.perUnitEntry')
         : null;
   const lineTotalLabel = formatLineTotal(effectivePrice, item.quantity);
   const showEntryComparison =
@@ -92,7 +93,7 @@ export const ListItemRow = React.memo(function ListItemRow({
           <View style={styles.badgeRow}>
             <View style={styles.finishBadge}>
               <Text style={styles.finishBadgeText}>
-                {getFinishLabel(item.finish)}
+                {t(`finish.${item.finish}`)}
               </Text>
             </View>
 
@@ -100,9 +101,11 @@ export const ListItemRow = React.memo(function ListItemRow({
               <View
                 style={styles.overrideBadge}
                 accessible
-                accessibilityLabel='Preço definido manualmente'
+                accessibilityLabel={t('a11y.manualPrice')}
               >
-                <Text style={styles.overrideBadgeText}>Manual</Text>
+                <Text style={styles.overrideBadgeText}>
+                  {t('lists.manualBadge')}
+                </Text>
               </View>
             ) : null}
 
@@ -110,22 +113,24 @@ export const ListItemRow = React.memo(function ListItemRow({
               <View
                 style={styles.noteBadge}
                 accessible
-                accessibilityLabel='Tem observação'
+                accessibilityLabel={t('a11y.hasNote')}
               >
-                <Text style={styles.noteBadgeText}>obs.</Text>
+                <Text style={styles.noteBadgeText}>
+                  {t('lists.noteBadge')}
+                </Text>
               </View>
             ) : null}
           </View>
 
           {showEntryComparison ? (
             <Text style={styles.entryPrice}>
-              Entrada: {format(entryPrice)} / un.
+              {t('lists.entryPriceLine', { price: format(entryPrice) })}
             </Text>
           ) : null}
 
           {showNoCurrent ? (
             <Text style={styles.entryPrice}>
-              Sem cotação atual • total usa a entrada
+              {t('lists.noCurrentPrice')}
             </Text>
           ) : null}
         </View>
@@ -134,7 +139,7 @@ export const ListItemRow = React.memo(function ListItemRow({
           style={styles.priceChip}
           onPress={() => onEditPrice(item.id)}
           accessibilityRole='button'
-          accessibilityLabel={`Editar preço de ${displayName}`}
+          accessibilityLabel={t('a11y.editPriceOf', { name: displayName })}
           hitSlop={4}
         >
           <Text style={styles.priceChipValue} numberOfLines={1}>
@@ -157,7 +162,7 @@ export const ListItemRow = React.memo(function ListItemRow({
             onPress={() => onDecrement(item.id)}
             disabled={item.quantity <= 1 || isPending}
             accessibilityRole='button'
-            accessibilityLabel={`Diminuir quantidade de ${displayName}`}
+            accessibilityLabel={t('a11y.decrementOf', { name: displayName })}
             hitSlop={6}
           >
             <Text style={styles.stepperButtonText}>−</Text>
@@ -173,7 +178,7 @@ export const ListItemRow = React.memo(function ListItemRow({
             onPress={() => onIncrement(item.id)}
             disabled={isPending}
             accessibilityRole='button'
-            accessibilityLabel={`Aumentar quantidade de ${displayName}`}
+            accessibilityLabel={t('a11y.incrementOf', { name: displayName })}
             hitSlop={6}
           >
             <Text style={styles.stepperButtonText}>+</Text>
@@ -181,7 +186,7 @@ export const ListItemRow = React.memo(function ListItemRow({
         </View>
 
         <View style={styles.totalBox}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{t('common.total')}</Text>
           <Text style={styles.totalValue}>{lineTotalLabel}</Text>
         </View>
 
@@ -192,10 +197,10 @@ export const ListItemRow = React.memo(function ListItemRow({
             style={styles.removeButton}
             onPress={() => onRemove(item.id)}
             accessibilityRole='button'
-            accessibilityLabel={`Remover ${displayName} da lista`}
+            accessibilityLabel={t('a11y.removeFromList', { name: displayName })}
             hitSlop={6}
           >
-            <Text style={styles.removeButtonText}>Remover</Text>
+            <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
           </Pressable>
         )}
       </View>

@@ -30,12 +30,28 @@ async function waitForRateLimit(): Promise<void> {
   lastRequestTimestamp = Date.now();
 }
 
+export type ScryfallErrorCode = 'NOT_FOUND' | 'RATE_LIMITED' | 'HTTP';
+
 export class ScryfallError extends Error {
   status?: number;
-  constructor(message: string, status?: number) {
+  /** Código estável para a UI traduzir (o `message` em inglês é só para logs). */
+  code: ScryfallErrorCode;
+  /** Parâmetros de interpolação da mensagem traduzida. */
+  params: Record<string, unknown>;
+
+  constructor(
+    message: string,
+    options: {
+      status?: number;
+      code: ScryfallErrorCode;
+      params?: Record<string, unknown>;
+    },
+  ) {
     super(message);
     this.name = 'ScryfallError';
-    this.status = status;
+    this.status = options.status;
+    this.code = options.code;
+    this.params = options.params ?? {};
   }
 }
 
@@ -106,19 +122,27 @@ export async function fetchCardBySetAndNumber(
   if (!response.ok) {
     if (response.status === 404) {
       throw new ScryfallError(
-        `Carta não encontrada na Scryfall: ${setCode.toUpperCase()} #${collectorNumber}`,
-        404,
+        `Card not found on Scryfall: ${setCode.toUpperCase()} #${collectorNumber}`,
+        {
+          status: 404,
+          code: 'NOT_FOUND',
+          params: { set: setCode.toUpperCase(), number: collectorNumber },
+        },
       );
     }
     if (response.status === 429) {
       throw new ScryfallError(
-        'Limite de requisições da Scryfall atingido (HTTP 429). Aguarde alguns segundos.',
-        429,
+        'Scryfall request limit reached (HTTP 429). Wait a few seconds.',
+        { status: 429, code: 'RATE_LIMITED' },
       );
     }
     throw new ScryfallError(
-      `Erro ao consultar Scryfall (HTTP ${response.status}).`,
-      response.status,
+      `Error querying Scryfall (HTTP ${response.status}).`,
+      {
+        status: response.status,
+        code: 'HTTP',
+        params: { status: response.status },
+      },
     );
   }
 
@@ -171,10 +195,18 @@ export async function fetchFirstExistingCandidate(
   // 1. Cache local: a maioria dos scans repete cartas já vistas.
   for (let index = 0; index < unique.length; index += 1) {
     const candidate = unique[index];
-    const cached = await getCachedCard(candidate.setCode, candidate.collectorNumber);
+    const cached = await getCachedCard(
+      candidate.setCode,
+      candidate.collectorNumber,
+    );
 
     if (cached) {
-      return { card: cached, fromCache: true, candidate, candidateIndex: index };
+      return {
+        card: cached,
+        fromCache: true,
+        candidate,
+        candidateIndex: index,
+      };
     }
   }
 
@@ -195,14 +227,18 @@ export async function fetchFirstExistingCandidate(
   if (!response.ok) {
     if (response.status === 429) {
       throw new ScryfallError(
-        'Limite de requisições da Scryfall atingido (HTTP 429). Aguarde alguns segundos.',
-        429,
+        'Scryfall request limit reached (HTTP 429). Wait a few seconds.',
+        { status: 429, code: 'RATE_LIMITED' },
       );
     }
 
     throw new ScryfallError(
-      `Erro ao consultar Scryfall (HTTP ${response.status}).`,
-      response.status,
+      `Error querying Scryfall (HTTP ${response.status}).`,
+      {
+        status: response.status,
+        code: 'HTTP',
+        params: { status: response.status },
+      },
     );
   }
 

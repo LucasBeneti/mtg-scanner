@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { useListSummaries } from '../hooks/useListSummaries';
+import { useAppT } from '../i18n/useAppT';
 import { track } from '../services/analytics';
 import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -20,6 +21,7 @@ import type { ListSummary } from '../types/list';
 export function AllListsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const t = useAppT();
   const { summaries, isLoading, error, reload } = useListSummaries();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -64,22 +66,20 @@ export function AllListsScreen() {
           style={styles.backButton}
           onPress={handleGoBack}
           accessibilityRole='button'
-          accessibilityLabel='Voltar para a tela inicial'
+          accessibilityLabel={t('a11y.backToHome')}
         >
-          <Text style={styles.backButtonText}>← Início</Text>
+          <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
         </Pressable>
 
-        <Text style={styles.title}>Todas as listas</Text>
+        <Text style={styles.title}>{t('lists.allTitle')}</Text>
         <Text style={styles.subtitle}>
-          {summaries.length === 1
-            ? '1 lista salva neste aparelho'
-            : `${summaries.length} listas salvas neste aparelho`}
+          {t('lists.allSubtitle', { count: summaries.length })}
         </Text>
 
         {isLoading ? (
           <View style={styles.stateCard}>
             <ActivityIndicator size='small' color={colors.jade} />
-            <Text style={styles.stateText}>Carregando listas...</Text>
+            <Text style={styles.stateText}>{t('common.loadingLists')}</Text>
           </View>
         ) : error ? (
           <View style={styles.stateCard}>
@@ -89,15 +89,13 @@ export function AllListsScreen() {
               onPress={() => void reload()}
               accessibilityRole='button'
             >
-              <Text style={styles.retryButtonText}>Tentar novamente</Text>
+              <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
             </Pressable>
           </View>
         ) : summaries.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Nenhuma lista ainda</Text>
-            <Text style={styles.emptyText}>
-              Volte para a Home para criar sua primeira lista.
-            </Text>
+            <Text style={styles.emptyTitle}>{t('lists.emptyTitle')}</Text>
+            <Text style={styles.emptyText}>{t('lists.emptyText')}</Text>
           </View>
         ) : (
           <View style={styles.listStack}>

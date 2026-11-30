@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useAppT } from '../../i18n/useAppT';
 import { useMoney } from '../../hooks/useMoney';
 import { makeStyles } from '../../theme/makeStyles';
 import { fonts, radius } from '../../theme/tokens';
@@ -17,16 +18,15 @@ export function ListPreviewCard({
   onPress,
 }: ListPreviewCardProps) {
   const { format } = useMoney();
+  const t = useAppT();
   const styles = useStyles();
-  const countLabel =
-    summary.cardCount === 1 ? '1 carta' : `${summary.cardCount} cartas`;
 
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       onPress={onPress}
       accessibilityRole='button'
-      accessibilityLabel={`Abrir lista ${summary.name}`}
+      accessibilityLabel={t('a11y.openList', { name: summary.name })}
     >
       <Text style={styles.index}>{String(index + 1).padStart(2, '0')}</Text>
 
@@ -35,10 +35,10 @@ export function ListPreviewCard({
           {summary.name}
         </Text>
         {summary.cardCount === 0 ? (
-          <Text style={styles.meta}>Sem cartas</Text>
+          <Text style={styles.meta}>{t('lists.noCards')}</Text>
         ) : (
           <Text style={styles.meta}>
-            {countLabel} ·{' '}
+            {t('lists.cardCount', { count: summary.cardCount })} ·{' '}
             <Text style={styles.metaValue}>
               {format(summary.estimatedValueUsdCents)}
             </Text>

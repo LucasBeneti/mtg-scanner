@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAppT } from '../../i18n/useAppT';
 import {
   ActivityIndicator,
   Modal,
@@ -8,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { describeError } from '../../i18n/describeError';
 import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
@@ -25,13 +27,14 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
   const insets = useSafeAreaInsets();
+  const t = useAppT();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { colors } = useTheme();
   const styles = useStyles();
@@ -46,11 +49,7 @@ export function ConfirmDialog({
     try {
       await onConfirm();
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível concluir esta ação.',
-      );
+      setErrorMessage(describeError(error, t, 'errors.generic'));
       setIsSubmitting(false);
     }
   };
@@ -95,7 +94,9 @@ export function ConfirmDialog({
               disabled={isSubmitting}
               accessibilityRole='button'
             >
-              <Text style={styles.cancelButtonText}>{cancelLabel}</Text>
+              <Text style={styles.cancelButtonText}>
+                {cancelLabel ?? t('common.cancel')}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -121,7 +122,7 @@ export function ConfirmDialog({
                       : styles.confirmButtonText
                   }
                 >
-                  {confirmLabel}
+                  {confirmLabel ?? t('common.confirm')}
                 </Text>
               )}
             </Pressable>

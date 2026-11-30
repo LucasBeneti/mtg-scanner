@@ -2,23 +2,28 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import React from 'react';
+import { useAppT } from '../i18n/useAppT';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
-import {
-  aboutIntro,
-  creditGroups,
-  faq,
-  howItWorks,
-  legalNotice,
-} from '../content/about';
+import { useLocale } from '../i18n/LocaleProvider';
+import { aboutEnUS } from '../i18n/locales/about.en-US';
+import { aboutPtBR } from '../i18n/locales/about.pt-BR';
 import { makeStyles } from '../theme/makeStyles';
 import { fonts, radius } from '../theme/tokens';
+
+const ABOUT_CONTENT = {
+  'en-US': aboutEnUS,
+  'pt-BR': aboutPtBR,
+} as const;
 
 export function AboutScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const t = useAppT();
+  const { locale } = useLocale();
   const styles = useStyles();
+  const content = ABOUT_CONTENT[locale];
 
   const appVersion =
     Application.nativeApplicationVersion ??
@@ -26,8 +31,8 @@ export function AboutScreen() {
     'dev';
   const buildVersion = Application.nativeBuildVersion;
   const versionLabel = buildVersion
-    ? `Versão ${appVersion} (${buildVersion})`
-    : `Versão ${appVersion}`;
+    ? t('about.versionBuild', { version: appVersion, build: buildVersion })
+    : t('about.version', { version: appVersion });
 
   const handleGoBack = () => {
     if (router.canGoBack()) {
@@ -55,22 +60,22 @@ export function AboutScreen() {
           style={styles.backButton}
           onPress={handleGoBack}
           accessibilityRole='button'
-          accessibilityLabel='Voltar'
+          accessibilityLabel={t('a11y.back')}
         >
-          <Text style={styles.backButtonText}>← Voltar</Text>
+          <Text style={styles.backButtonText}>{t('common.backArrow')}</Text>
         </Pressable>
 
         <Text style={styles.title} accessibilityRole='header'>
-          Sobre
+          {t('about.title')}
         </Text>
         <Text style={styles.version}>{versionLabel}</Text>
-        <Text style={styles.intro}>{aboutIntro}</Text>
+        <Text style={styles.intro}>{content.intro}</Text>
 
         <Text style={styles.sectionLabel} accessibilityRole='header'>
-          Como funciona
+          {t('about.howSection')}
         </Text>
         <View style={styles.steps}>
-          {howItWorks.map((step, index) => (
+          {content.howItWorks.map((step, index) => (
             <View key={step.title} style={styles.step}>
               <Text style={styles.stepNumber}>
                 {String(index + 1).padStart(2, '0')}
@@ -84,10 +89,10 @@ export function AboutScreen() {
         </View>
 
         <Text style={styles.sectionLabel} accessibilityRole='header'>
-          Perguntas frequentes
+          {t('about.faqSection')}
         </Text>
         <View>
-          {faq.map((item) => (
+          {content.faq.map((item) => (
             <View key={item.question} style={styles.faqItem}>
               <Text style={styles.faqQuestion}>{item.question}</Text>
               <Text style={styles.faqAnswer}>{item.answer}</Text>
@@ -96,10 +101,10 @@ export function AboutScreen() {
         </View>
 
         <Text style={styles.sectionLabel} accessibilityRole='header'>
-          Créditos
+          {t('about.creditsSection')}
         </Text>
         <View style={styles.credits}>
-          {creditGroups.map((group) => (
+          {content.creditGroups.map((group) => (
             <View key={group.title} style={styles.creditGroup}>
               <Text style={styles.creditGroupTitle}>{group.title}</Text>
               {group.items.map((item) => (
@@ -113,7 +118,7 @@ export function AboutScreen() {
         </View>
 
         <View style={styles.legalBox}>
-          <Text style={styles.legalText}>{legalNotice}</Text>
+          <Text style={styles.legalText}>{content.legalNotice}</Text>
         </View>
       </ScrollView>
     </View>
