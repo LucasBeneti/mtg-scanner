@@ -9,11 +9,16 @@ import * as SplashScreen from 'expo-splash-screen';
 import { PostHogProvider } from 'posthog-react-native';
 import React, { useEffect } from 'react';
 import {
+  ReducedMotionConfig,
+  ReduceMotion,
+} from 'react-native-reanimated';
+import {
   SafeAreaProvider,
   initialWindowMetrics,
 } from 'react-native-safe-area-context';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { FxRateProvider } from '../hooks/useFxRate';
+import { HapticsProvider } from '../hooks/useHaptics';
 import { LocaleProvider } from '../i18n/LocaleProvider';
 import {
   posthog,
@@ -74,7 +79,27 @@ function ThemedApp() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.paper },
         }}
-      />
+      >
+        <Stack.Screen
+          name='scan'
+          options={{
+            animation: 'slide_from_bottom',
+            gestureDirection: 'vertical',
+          }}
+        />
+        <Stack.Screen
+          name='lists/[id]'
+          options={{ animation: 'slide_from_right' }}
+        />
+        <Stack.Screen
+          name='preferences'
+          options={{ animation: 'fade_from_bottom' }}
+        />
+        <Stack.Screen
+          name='about'
+          options={{ animation: 'fade_from_bottom' }}
+        />
+      </Stack>
     </>
   );
 }
@@ -104,11 +129,14 @@ export default function RootLayout() {
       client={posthog}
       autocapture={{ captureScreens: false, captureTouches: false }}
     >
+      <ReducedMotionConfig mode={ReduceMotion.System} />
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <LocaleProvider>
           <ThemeProvider>
             <FxRateProvider>
-              <ThemedApp />
+              <HapticsProvider>
+                <ThemedApp />
+              </HapticsProvider>
             </FxRateProvider>
           </ThemeProvider>
         </LocaleProvider>

@@ -1,9 +1,13 @@
 import React from 'react';
 import { useAppT } from '../i18n/useAppT';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useHaptics } from '../hooks/useHaptics';
 import { makeStyles } from '../theme/makeStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
+import { PressableScale } from './motion/PressableScale';
+import { useSegmentedThumb } from './motion/useSegmentedThumb';
 import type { Currency } from '../types/currency';
 
 const OPTIONS: Currency[] = ['USD', 'BRL'];
@@ -23,7 +27,10 @@ export function CurrencyToggle({
 }: CurrencyToggleProps) {
   const { colors } = useTheme();
   const t = useAppT();
+  const haptics = useHaptics();
   const styles = useStyles();
+  const activeIndex = OPTIONS.indexOf(value);
+  const thumb = useSegmentedThumb(activeIndex, OPTIONS.length);
 
   return (
     <View style={styles.wrapper}>
@@ -31,31 +38,44 @@ export function CurrencyToggle({
         style={[styles.container, disabled && styles.containerDisabled]}
         accessibilityRole='radiogroup'
         accessibilityLabel={t('a11y.currencyToggle')}
+        onLayout={thumb.onLayout}
       >
+        <Animated.View
+          pointerEvents='none'
+          style={[styles.thumb, { width: thumb.thumbWidth }, thumb.thumbStyle]}
+        />
         {OPTIONS.map((option) => {
           const isActive = option === value;
           const showSpinner = isLoading && option === 'BRL';
 
           return (
-            <Pressable
+            <PressableScale
               key={option}
-              onPress={() => onChange(option)}
+              onPress={() => {
+                if (!isActive) {
+                  haptics.selection();
+                }
+                onChange(option);
+              }}
               disabled={disabled || isActive || showSpinner}
               accessibilityRole='radio'
               accessibilityState={{ selected: isActive, disabled }}
               accessibilityLabel={t('a11y.showPricesIn', { currency: option })}
-              style={[styles.option, isActive && styles.optionActive]}
+              style={styles.option}
             >
               {showSpinner ? (
-                <ActivityIndicator size='small' color={colors.jade} />
+                <ActivityIndicator size='small' color={colors.onJade} />
               ) : (
                 <Text
-                  style={[styles.optionText, isActive && styles.optionTextActive]}
+                  style={[
+                    styles.optionText,
+                    isActive && styles.optionTextActive,
+                  ]}
                 >
                   {option}
                 </Text>
               )}
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -67,7 +87,7 @@ export function CurrencyToggle({
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   wrapper: {
     alignItems: 'flex-end',
     gap: 5,
@@ -82,6 +102,15 @@ const useStyles = makeStyles(({ colors }) => ({
   containerDisabled: {
     opacity: 0.5,
   },
+  thumb: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.jade,
+    ...shadows.card,
+  },
   option: {
     minWidth: 52,
     borderRadius: radius.pill,
@@ -89,9 +118,6 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  optionActive: {
-    backgroundColor: colors.jade,
   },
   optionText: {
     fontFamily: fonts.uiBold,

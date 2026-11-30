@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { CurrencyToggle } from '../components/CurrencyToggle';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ConfirmDialog } from '../components/list/ConfirmDialog';
@@ -35,6 +36,7 @@ import {
   type PriceRefreshResult,
 } from '../services/priceRefresh';
 import { makeStyles } from '../theme/makeStyles';
+import { durations } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { CardListItem } from '../types/list';
@@ -73,9 +75,7 @@ function formatPriceRefreshResult(
     parts.push(t('lists.summaryManual', { count: result.manualOverrideCount }));
   }
 
-  return parts.length > 0
-    ? parts.join(' • ')
-    : t('lists.summaryNone');
+  return parts.length > 0 ? parts.join(' • ') : t('lists.summaryNone');
 }
 
 /** Traduz o estado relativo ("Atualizado há 3h", "há 3h" para a cotação). */
@@ -276,15 +276,18 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     ? formatRateDate(fx.rate.rateDate, locale)
     : null;
   const rateMeta = fx.rate
-    ? `R$ ${formatRateMicros(fx.rate.rateMicros, locale)} · ${t('lists.rateRef', {
-        value: rateReference
-          ? rateReference
-          : formatRelativeUpdate(
-              getRelativeUpdate(fx.rate.fetchedAt),
-              t,
-              true,
-            ),
-      })}${fx.isStale ? ` ${t('lists.rateStale')}` : ''}`
+    ? `R$ ${formatRateMicros(fx.rate.rateMicros, locale)} · ${t(
+        'lists.rateRef',
+        {
+          value: rateReference
+            ? rateReference
+            : formatRelativeUpdate(
+                getRelativeUpdate(fx.rate.fetchedAt),
+                t,
+                true,
+              ),
+        },
+      )}${fx.isStale ? ` ${t('lists.rateStale')}` : ''}`
     : null;
   const canToggleCurrency = fx.isAvailable || fx.error == null;
 
@@ -308,9 +311,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             accessibilityRole='button'
             accessibilityLabel={t('a11y.back')}
           >
-            <Text style={styles.backButtonText}>
-              {t('common.backChevron')}
-            </Text>
+            <Text style={styles.backButtonText}>{t('common.backChevron')}</Text>
           </Pressable>
 
           {isLoading ? (
@@ -402,14 +403,20 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                 />
               </View>
 
-              <Text
-                style={styles.summaryValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
+              <Animated.View
+                key={fx.currency}
+                entering={FadeIn.duration(durations.fast)}
+                style={styles.summaryValueWrapper}
               >
-                {format(detail.estimatedValueUsdCents)}
-              </Text>
+                <Text
+                  style={styles.summaryValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
+                  {format(detail.estimatedValueUsdCents)}
+                </Text>
+              </Animated.View>
               <Text style={styles.summaryMeta}>
                 {t('lists.inList', { count: detail.cardCount })}
               </Text>
@@ -450,7 +457,9 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
                     accessibilityLabel={t('a11y.retryRate')}
                     hitSlop={6}
                   >
-                    <Text style={styles.rateRetryText}>{t('common.retry')}</Text>
+                    <Text style={styles.rateRetryText}>
+                      {t('common.retry')}
+                    </Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -546,9 +555,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             </View>
 
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                {t('lists.cardsSection')}
-              </Text>
+              <Text style={styles.sectionTitle}>{t('lists.cardsSection')}</Text>
               <Text style={styles.sectionMeta}>{countLabel}</Text>
             </View>
 
@@ -560,9 +567,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         ListEmptyComponent={
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>{t('lists.emptyItemsTitle')}</Text>
-            <Text style={styles.emptyText}>
-              {t('lists.emptyItemsText')}
-            </Text>
+            <Text style={styles.emptyText}>{t('lists.emptyItemsText')}</Text>
           </View>
         }
         contentContainerStyle={[
@@ -773,6 +778,9 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     letterSpacing: -0.6,
     color: colors.brass,
     fontVariant: ['tabular-nums'],
+  },
+  summaryValueWrapper: {
+    width: '100%',
   },
   summaryMeta: {
     marginTop: 4,

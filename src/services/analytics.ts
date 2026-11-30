@@ -187,6 +187,9 @@ export interface AnalyticsEvents {
   'theme changed': {
     mode: 'light' | 'dark';
   };
+  'haptics changed': {
+    enabled: boolean;
+  };
   'locale changed': {
     locale: 'en-US' | 'pt-BR' | 'system';
   };

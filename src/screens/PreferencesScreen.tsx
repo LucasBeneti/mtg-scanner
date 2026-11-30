@@ -3,7 +3,11 @@ import React from 'react';
 import { useAppT } from '../i18n/useAppT';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
+import { PressableScale } from '../components/motion/PressableScale';
+import { useSegmentedThumb } from '../components/motion/useSegmentedThumb';
+import { useHaptics } from '../hooks/useHaptics';
 import { useLocale } from '../i18n/LocaleProvider';
 import { track } from '../services/analytics';
 import { makeStyles } from '../theme/makeStyles';
@@ -12,18 +16,75 @@ import { fonts, radius } from '../theme/tokens';
 import type { ThemeMode } from '../theme/tokens';
 import type { AppLocale } from '../i18n';
 
-const MODES: { value: ThemeMode }[] = [
-  { value: 'light' },
-  { value: 'dark' },
-];
+interface SegmentedOption<T> {
+  value: T;
+  label: string;
+  a11yLabel?: string;
+}
+
+interface SegmentedControlProps<T> {
+  options: SegmentedOption<T>[];
+  value: T;
+  onChange: (next: T) => void;
+  groupLabel: string;
+}
+
+function SegmentedControl<T>({
+  options,
+  value,
+  onChange,
+  groupLabel,
+}: SegmentedControlProps<T>) {
+  const haptics = useHaptics();
+  const styles = useStyles();
+  const activeIndex = options.findIndex((option) => option.value === value);
+  const thumb = useSegmentedThumb(
+    activeIndex < 0 ? 0 : activeIndex,
+    options.length,
+  );
+
+  return (
+    <View
+      style={styles.segmented}
+      accessibilityRole='radiogroup'
+      accessibilityLabel={groupLabel}
+      onLayout={thumb.onLayout}
+    >
+      <Animated.View
+        pointerEvents='none'
+        style={[styles.thumb, { width: thumb.thumbWidth }, thumb.thumbStyle]}
+      />
+      {options.map((option) => {
+        const isActive = option.value === value;
+
+        return (
+          <PressableScale
+            key={option.label}
+            wrapperStyle={styles.segmentWrapper}
+            style={styles.segment}
+            onPress={() => {
+              if (!isActive) {
+                haptics.selection();
+              }
+              onChange(option.value);
+            }}
+            accessibilityRole='radio'
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={option.a11yLabel ?? option.label}
+          >
+            <Text
+              style={[styles.segmentText, isActive && styles.segmentTextActive]}
+            >
+              {option.label}
+            </Text>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
 
 type LanguageOption = AppLocale | null;
-
-const LANGUAGE_OPTIONS: { value: LanguageOption; label: string }[] = [
-  { value: null, label: 'system' },
-  { value: 'pt-BR', label: 'Português (BR)' },
-  { value: 'en-US', label: 'English' },
-];
 
 export function PreferencesScreen() {
   const insets = useSafeAreaInsets();
@@ -31,6 +92,7 @@ export function PreferencesScreen() {
   const t = useAppT();
   const { mode, setMode } = useTheme();
   const { override, setOverride } = useLocale();
+  const haptics = useHaptics();
   const styles = useStyles();
 
   const handleGoBack = () => {
@@ -48,12 +110,58 @@ export function PreferencesScreen() {
     setMode(next);
   };
 
-  const selectLanguage = (next: LanguageOption, label: string) => {
+  const selectLanguage = (next: LanguageOption) => {
     if (next === override) return;
 
     track('locale changed', { locale: next ?? 'system' });
     setOverride(next);
   };
+
+  const selectHaptics = (next: boolean) => {
+    if (next === haptics.hapticsEnabled) return;
+
+    track('haptics changed', { enabled: next });
+    haptics.setHapticsEnabled(next);
+    if (next) {
+      haptics.selection();
+    }
+  };
+
+  const modeOptions: SegmentedOption<ThemeMode>[] = [
+    {
+      value: 'light',
+      label: t('preferences.light'),
+      a11yLabel: t('a11y.theme', { mode: 'light' }),
+    },
+    {
+      value: 'dark',
+      label: t('preferences.dark'),
+      a11yLabel: t('a11y.theme', { mode: 'dark' }),
+    },
+  ];
+
+  const languageOptions: SegmentedOption<LanguageOption>[] = [
+    {
+      value: null,
+      label: t('preferences.systemOption'),
+      a11yLabel: t('preferences.systemOption'),
+    },
+    { value: 'pt-BR', label: 'Português (BR)' },
+    { value: 'en-US', label: 'English' },
+  ];
+
+  const hapticsOptions: SegmentedOption<boolean>[] = [
+    {
+      value: true,
+      label: t('preferences.on'),
+      a11yLabel: t('a11y.hapticsOn'),
+    },
+    {
+      value: false,
+      label: t('preferences.off'),
+      a11yLabel: t('a11y.hapticsOff'),
+    },
+  ];
 
   const previewValue = t('preferences.previewMeta', {
     count: 112,
@@ -91,80 +199,32 @@ export function PreferencesScreen() {
         <Text style={styles.sectionLabel} accessibilityRole='header'>
           {t('preferences.language')}
         </Text>
-
-        <View
-          style={styles.segmented}
-          accessibilityRole='radiogroup'
-          accessibilityLabel={t('a11y.languageGroup')}
-        >
-          {LANGUAGE_OPTIONS.map((option) => {
-            const isActive = option.value === override;
-            const label =
-              option.label === 'system'
-                ? t('preferences.systemOption')
-                : option.label;
-
-            return (
-              <Pressable
-                key={option.label}
-                style={[styles.segment, isActive && styles.segmentActive]}
-                onPress={() => selectLanguage(option.value, option.label)}
-                accessibilityRole='radio'
-                accessibilityState={{ selected: isActive }}
-                accessibilityLabel={label}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    isActive && styles.segmentTextActive,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          options={languageOptions}
+          value={override}
+          onChange={selectLanguage}
+          groupLabel={t('a11y.languageGroup')}
+        />
 
         <Text style={styles.sectionLabel} accessibilityRole='header'>
           {t('preferences.appearance')}
         </Text>
+        <SegmentedControl
+          options={modeOptions}
+          value={mode}
+          onChange={selectMode}
+          groupLabel={t('a11y.appearanceGroup')}
+        />
 
-        <View
-          style={styles.segmented}
-          accessibilityRole='radiogroup'
-          accessibilityLabel={t('a11y.appearanceGroup')}
-        >
-          {MODES.map((option) => {
-            const isActive = option.value === mode;
-            const label = t(
-              option.value === 'light'
-                ? 'preferences.light'
-                : 'preferences.dark',
-            );
-            const a11yMode = label.toLowerCase();
-
-            return (
-              <Pressable
-                key={option.value}
-                style={[styles.segment, isActive && styles.segmentActive]}
-                onPress={() => selectMode(option.value)}
-                accessibilityRole='radio'
-                accessibilityState={{ selected: isActive }}
-                accessibilityLabel={t('a11y.theme', { mode: a11yMode })}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    isActive && styles.segmentTextActive,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Text style={styles.sectionLabel} accessibilityRole='header'>
+          {t('preferences.haptics')}
+        </Text>
+        <SegmentedControl
+          options={hapticsOptions}
+          value={haptics.hapticsEnabled}
+          onChange={selectHaptics}
+          groupLabel={t('a11y.hapticsGroup')}
+        />
 
         <View style={styles.previewCard}>
           <Text style={styles.previewLabel}>{t('preferences.preview')}</Text>
@@ -230,16 +290,23 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     padding: 3,
     gap: 2,
   },
-  segment: {
+  thumb: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.jade,
+    ...shadows.card,
+  },
+  segmentWrapper: {
     flex: 1,
+  },
+  segment: {
     borderRadius: radius.pill,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  segmentActive: {
-    backgroundColor: colors.jade,
-    ...shadows.card,
   },
   segmentText: {
     fontFamily: fonts.uiBold,
