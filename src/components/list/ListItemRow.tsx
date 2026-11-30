@@ -43,13 +43,19 @@ export const ListItemRow = React.memo(function ListItemRow({
   const entryPrice = item.entryPriceUsdCents;
   const effectivePrice = getEffectiveUnitPriceUsdCents(item);
   const displayName = item.snapshot.printedName ?? item.snapshot.name;
-  const priceLabel = hasOverride
-    ? `${format(item.priceOverrideUsdCents)} / un.`
+  const priceMainLabel = hasOverride
+    ? format(item.priceOverrideUsdCents)
     : currentPrice != null
-      ? `${format(currentPrice)} / un.`
+      ? format(currentPrice)
       : entryPrice != null
-        ? `${format(entryPrice)} / un. (entrada)`
+        ? format(entryPrice)
         : 'Sem cotação';
+  const priceSuffixLabel =
+    hasOverride || currentPrice != null
+      ? '/ un.'
+      : entryPrice != null
+        ? '/ un. (entrada)'
+        : null;
   const lineTotalLabel = formatLineTotal(effectivePrice, item.quantity);
   const showEntryComparison =
     !hasOverride &&
@@ -111,19 +117,6 @@ export const ListItemRow = React.memo(function ListItemRow({
             ) : null}
           </View>
 
-          <Pressable
-            style={styles.priceButton}
-            onPress={() => onEditPrice(item.id)}
-            accessibilityRole='button'
-            accessibilityLabel={`Editar preço de ${displayName}`}
-            hitSlop={6}
-          >
-            <Text style={styles.unitPrice} numberOfLines={1}>
-              {priceLabel}
-            </Text>
-            <Text style={styles.priceEditIcon}>✎</Text>
-          </Pressable>
-
           {showEntryComparison ? (
             <Text style={styles.entryPrice}>
               Entrada: {format(entryPrice)} / un.
@@ -136,6 +129,22 @@ export const ListItemRow = React.memo(function ListItemRow({
             </Text>
           ) : null}
         </View>
+
+        <Pressable
+          style={styles.priceChip}
+          onPress={() => onEditPrice(item.id)}
+          accessibilityRole='button'
+          accessibilityLabel={`Editar preço de ${displayName}`}
+          hitSlop={4}
+        >
+          <Text style={styles.priceChipValue} numberOfLines={1}>
+            {priceMainLabel}
+            {priceSuffixLabel ? (
+              <Text style={styles.priceChipSuffix}> {priceSuffixLabel}</Text>
+            ) : null}
+          </Text>
+          <Text style={styles.priceChipIcon}>✎</Text>
+        </Pressable>
       </View>
 
       <View style={styles.footer}>
@@ -235,10 +244,11 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   meta: {
     marginTop: 3,
-    fontFamily: fonts.ui,
-    fontSize: 10,
-    letterSpacing: 0.5,
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    letterSpacing: 0.3,
     color: colors.muted,
+    fontVariant: ['tabular-nums'],
   },
   badgeRow: {
     marginTop: 7,
@@ -283,24 +293,35 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     letterSpacing: 0.4,
     color: colors.muted,
   },
-  priceButton: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
+  priceChip: {
+    alignSelf: 'center',
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 2,
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brassSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  unitPrice: {
-    flexShrink: 1,
-    fontFamily: fonts.ui,
-    fontSize: 10.5,
-    color: colors.muted,
+  priceChipValue: {
+    flexShrink: 0,
+    fontFamily: fonts.uiBold,
+    fontSize: 12.5,
+    color: colors.brass,
+    fontVariant: ['tabular-nums'],
   },
-  priceEditIcon: {
+  priceChipSuffix: {
     fontFamily: fonts.ui,
-    fontSize: 10.5,
-    color: colors.muted,
+    fontSize: 10,
+    color: colors.brass,
+  },
+  priceChipIcon: {
+    flexShrink: 0,
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    color: colors.brass,
   },
   entryPrice: {
     marginTop: 2,
@@ -327,9 +348,9 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     paddingVertical: 3,
   },
   stepperButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -370,11 +391,11 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   removeButton: {
     paddingHorizontal: 4,
-    paddingVertical: 6,
+    paddingVertical: 12,
   },
   removeButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: colors.ember,
