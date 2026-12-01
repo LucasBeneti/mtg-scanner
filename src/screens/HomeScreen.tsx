@@ -251,7 +251,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   sealText: {
     fontFamily: fonts.displayBold,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 16,
     color: colors.onJade,
   },
@@ -282,7 +282,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     marginTop: 14,
     maxWidth: 300,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 21,
     color: colors.muted,
   },
@@ -391,7 +391,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   retryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.jade,
   },
   emptyCard: {

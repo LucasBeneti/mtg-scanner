@@ -7,14 +7,14 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
 import { PressableScale } from '../motion/PressableScale';
 
-interface AddToListSectionProps {
+type AddToListSectionProps = {
   listName: string;
   finishLabel: string;
   unitPriceLabel: string;
   existingQuantity: number;
   onAdd: (quantity: number) => Promise<void>;
   onSkip: () => void;
-}
+};
 
 const MAX_QUANTITY = 99;
 
@@ -33,7 +33,7 @@ export function AddToListSection({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleAdd = async () => {
+  async function handleAdd() {
     if (isSubmitting) return;
 
     setIsSubmitting(true);
@@ -47,21 +47,21 @@ export function AddToListSection({
       setErrorMessage(describeError(error, t, 'errors.addCard'));
       setIsSubmitting(false);
     }
-  };
+  }
 
-  const handleSkip = () => {
+  function handleSkip() {
     setQuantity(1);
     setErrorMessage(null);
     onSkip();
-  };
+  }
 
-  const decrement = () => {
+  function decrement() {
     setQuantity((current) => Math.max(1, current - 1));
-  };
+  }
 
-  const increment = () => {
+  function increment() {
     setQuantity((current) => Math.min(MAX_QUANTITY, current + 1));
-  };
+  }
 
   return (
     <View style={styles.container}>
@@ -203,7 +203,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   quantityLabel: {
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ink,
   },
   stepper: {
@@ -242,7 +242,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   errorText: {
     marginTop: 10,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 17,
     color: colors.ember,
   },

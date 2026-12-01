@@ -8,10 +8,7 @@ import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { PostHogProvider } from 'posthog-react-native';
 import React, { useEffect } from 'react';
-import {
-  ReducedMotionConfig,
-  ReduceMotion,
-} from 'react-native-reanimated';
+import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import {
   SafeAreaProvider,
   initialWindowMetrics,
@@ -38,7 +35,6 @@ const STATIC_SCREEN_NAMES: Record<string, string> = {
   '/preferences': 'Preferences',
 };
 
-/** `/lists/42` e `/lists/7` são a mesma tela para analytics. */
 const LIST_DETAIL_PATTERN = /^\/lists\/[^/]+$/;
 
 function screenNameForPath(pathname: string): string {
@@ -55,7 +51,6 @@ function AnalyticsScreens() {
   useEffect(() => {
     screen(screenNameForPath(pathname));
 
-    // A câmera nunca deve aparecer nos replays.
     if (pathname === '/scan') {
       stopSessionReplay();
       return;

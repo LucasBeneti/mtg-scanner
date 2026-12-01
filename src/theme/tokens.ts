@@ -1,13 +1,5 @@
 import { Platform, type ViewStyle } from 'react-native';
 
-/**
- * "Mesa de jogo" — bone paper, baize jade and brass in light mode;
- * sumi paper, lit jade and brass in dark mode.
- *
- * The collection is the serious part; the game is allowed to show through in
- * three deliberate accents: jade for actions, brass for money and ember for
- * anything destructive or that needs the eye immediately.
- */
 export interface ThemeColors {
   paper: string;
   surface: string;
@@ -86,7 +78,6 @@ export const darkColors: ThemeColors = {
   scannerMuted: 'rgba(255, 255, 255, 0.55)',
 };
 
-/** The camera screen is always dark, regardless of the app theme. */
 export const scannerColors = lightColors;
 
 export const radius = {
@@ -187,5 +178,4 @@ export const themes: Record<ThemeMode, Theme> = {
   },
 };
 
-/** Fixed shadows for the always-dark scanner. */
 export const scannerShadows = themes.light.shadows;

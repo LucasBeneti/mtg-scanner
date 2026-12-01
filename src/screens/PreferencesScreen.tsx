@@ -256,7 +256,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.3,
     color: colors.ink,
   },

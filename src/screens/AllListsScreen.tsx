@@ -135,7 +135,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.3,
     color: colors.ink,
   },
@@ -151,7 +151,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     marginTop: 8,
     marginBottom: 20,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.muted,
   },
   listStack: {
@@ -185,7 +185,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   retryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.jade,
   },
   emptyCard: {

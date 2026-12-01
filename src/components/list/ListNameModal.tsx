@@ -130,7 +130,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   description: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 18,
     color: colors.muted,
   },
@@ -156,7 +156,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   errorText: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 17,
     color: colors.ember,
   },

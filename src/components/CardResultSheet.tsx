@@ -469,10 +469,7 @@ export function CardResultSheet({
             ) : null}
           </View>
 
-          {/* Seletor de acabamento mostrando todos os preços disponíveis */}
-          <Text style={styles.sectionTitle}>
-            {t('cardSheet.chooseFinish')}
-          </Text>
+          <Text style={styles.sectionTitle}>{t('cardSheet.chooseFinish')}</Text>
           <View style={styles.finishGrid}>
             {finishes.map((item) => {
               const isSelected = item.key === activeFinish.key;
@@ -693,7 +690,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   placeholderText: {
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.muted,
   },
   cardMeta: {
@@ -709,7 +706,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   cardOriginalName: {
     marginTop: 3,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.muted,
   },
   setInfo: {
@@ -858,7 +855,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   oracleText: {
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 19,
     color: colors.ink,
   },

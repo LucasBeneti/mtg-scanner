@@ -1,10 +1,9 @@
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import React from 'react';
 import { useAppT } from '../i18n/useAppT';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { useLocale } from '../i18n/LocaleProvider';
 import { aboutEnUS } from '../i18n/locales/about.en-US';
@@ -145,7 +144,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.3,
     color: colors.ink,
   },
@@ -205,7 +204,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   stepBody: {
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 12.5,
+    fontSize: 16.5,
     lineHeight: 19,
     color: colors.muted,
   },
@@ -222,7 +221,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   faqAnswer: {
     marginTop: 5,
     fontFamily: fonts.ui,
-    fontSize: 12.5,
+    fontSize: 16.5,
     lineHeight: 19,
     color: colors.muted,
   },
@@ -244,7 +243,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   creditName: {
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ink,
   },
   creditDetail: {

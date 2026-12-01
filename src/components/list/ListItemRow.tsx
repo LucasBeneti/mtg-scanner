@@ -275,7 +275,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   meta: {
     marginTop: 3,
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     letterSpacing: 0.3,
     color: colors.muted,
     fontVariant: ['tabular-nums'],
@@ -338,7 +338,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   priceChipValue: {
     flexShrink: 0,
     fontFamily: fonts.uiBold,
-    fontSize: 12.5,
+    fontSize: 16.5,
     color: colors.brass,
     fontVariant: ['tabular-nums'],
   },
@@ -398,7 +398,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     minWidth: 20,
     textAlign: 'center',
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ink,
   },
   totalBox: {

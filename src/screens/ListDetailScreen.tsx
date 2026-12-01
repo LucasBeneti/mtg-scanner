@@ -748,7 +748,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     marginTop: 8,
     marginBottom: 20,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.muted,
   },
   summaryCard: {
@@ -786,7 +786,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   summaryMeta: {
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 14,
     color: colors.muted,
   },
   rateRow: {
@@ -800,7 +800,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   rateMeta: {
     flex: 1,
     fontFamily: fonts.ui,
-    fontSize: 9.5,
+    fontSize: 1,
     color: colors.muted,
   },
   rateRefreshButton: {
@@ -809,7 +809,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   rateRefreshText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.jade,
@@ -818,7 +818,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     alignSelf: 'stretch',
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 9,
+    fontSize: 12,
     color: colors.muted,
   },
   rateErrorRow: {
@@ -832,12 +832,12 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   rateErrorText: {
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 14,
     color: colors.ember,
   },
   rateRetryText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 14,
     color: colors.jade,
   },
   refreshRow: {
@@ -862,7 +862,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   refreshButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 14,
     letterSpacing: 0.2,
     color: colors.jade,
   },
@@ -870,20 +870,20 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     flex: 1,
     textAlign: 'right',
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   refreshSummary: {
     marginBottom: 10,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 18,
     color: colors.muted,
   },
   refreshErrorText: {
     marginBottom: 10,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 18,
     color: colors.ember,
   },
@@ -923,7 +923,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   actionButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ink,
   },
   deleteButton: {
@@ -931,7 +931,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   deleteButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ember,
   },
   sectionHeader: {
@@ -942,20 +942,20 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   sectionTitle: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.muted,
   },
   sectionMeta: {
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   actionErrorText: {
     marginBottom: 10,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 18,
     color: colors.ember,
   },
@@ -988,7 +988,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   retryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.jade,
   },
   itemSeparator: {

@@ -1611,7 +1611,7 @@ const styles = StyleSheet.create({
   listModeName: {
     marginTop: 3,
     fontFamily: fonts.uiMedium,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.white,
   },
   listModeErrorText: {
@@ -1831,7 +1831,7 @@ const styles = StyleSheet.create({
     borderColor: colors.scannerHairline,
     color: colors.white,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
   },
   corpusButton: {
     paddingHorizontal: 10,
@@ -1901,7 +1901,7 @@ const styles = StyleSheet.create({
   },
   shotBannerTitle: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: '#F0A18A',
     marginBottom: 3,
   },
@@ -1926,7 +1926,7 @@ const styles = StyleSheet.create({
   },
   shotBannerPrimaryActionText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.white,
   },
   shotBannerSecondaryAction: {
@@ -1940,7 +1940,7 @@ const styles = StyleSheet.create({
   },
   shotBannerSecondaryActionText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.white,
   },
   bottomBar: {

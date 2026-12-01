@@ -478,7 +478,6 @@ export async function decrementItemQuantity(itemId: number): Promise<void> {
       throw new ListItemNotFoundError(itemId);
     }
 
-    // A remoção da última cópia é feita pela lixeira, com confirmação.
     if (item.quantity <= 1) {
       return;
     }
@@ -522,11 +521,6 @@ export async function removeListItem(itemId: number): Promise<void> {
   });
 }
 
-/**
- * Aplica os preços atuais de uma atualização em lote sem tocar no
- * preço de entrada nem em last_added_at. O preço manual (override), quando
- * existe, não é alterado: ele vence o preço atual no cálculo do valor.
- */
 export async function applyListPriceRefresh({
   listId,
   updates,
@@ -556,10 +550,6 @@ export async function applyListPriceRefresh({
   });
 }
 
-/**
- * Grava o preço unitário manual de um item, junto da observação e da data.
- * O preço da API (`current_price_usd_cents`) permanece intacto.
- */
 export async function setItemPriceOverride({
   itemId,
   priceUsdCents,
@@ -609,7 +599,6 @@ export async function setItemPriceOverride({
   });
 }
 
-/** Remove o preço manual (e a observação) e volta a usar a cotação da API. */
 export async function clearItemPriceOverride(itemId: number): Promise<void> {
   const db = await getDatabase();
 

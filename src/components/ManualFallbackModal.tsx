@@ -155,7 +155,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   errorText: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     color: colors.ember,
   },
   actionsRow: {

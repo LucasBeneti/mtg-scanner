@@ -318,19 +318,19 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   referenceLabel: {
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   referenceValue: {
     fontFamily: fonts.uiMedium,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.ink,
   },
   fieldLabel: {
     marginTop: 16,
     marginBottom: 6,
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -358,7 +358,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   helperText: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 10.5,
+    fontSize: 12.5,
     lineHeight: 16,
     color: colors.muted,
   },
@@ -384,13 +384,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     alignSelf: 'flex-end',
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   errorText: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 12,
+    fontSize: 16,
     lineHeight: 17,
     color: colors.ember,
   },
@@ -413,7 +413,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   cancelButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
   confirmButton: {
@@ -422,7 +422,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   confirmButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onJade,
   },
   removeButton: {
