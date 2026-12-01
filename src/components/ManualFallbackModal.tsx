@@ -124,21 +124,21 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   reasonTitle: {
     marginBottom: 4,
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
     color: colors.jade,
   },
   reasonText: {
     fontFamily: fonts.ui,
-    fontSize: 11.5,
+    fontSize: 14,
     lineHeight: 18,
     color: colors.muted,
   },
   inputLabel: {
     marginBottom: 8,
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -174,7 +174,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   cancelButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
   submitButton: {
@@ -186,7 +186,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   submitButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onJade,
   },
 }));

@@ -140,7 +140,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     backgroundColor: colors.ash,
     color: colors.ink,
     fontFamily: fonts.uiMedium,
-    fontSize: 15,
+    fontSize: 16,
     paddingHorizontal: 14,
     paddingVertical: 13,
   },
@@ -150,7 +150,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   inputHint: {
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   errorText: {
@@ -179,7 +179,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   cancelButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
   confirmButton: {
@@ -188,7 +188,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   confirmButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onJade,
   },
 }));

@@ -135,7 +135,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     letterSpacing: 0.3,
     color: colors.ink,
   },
@@ -167,12 +167,12 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   stateText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
   },
   errorText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 19,
     color: colors.ember,
     textAlign: 'center',
@@ -202,7 +202,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   emptyText: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     color: colors.muted,
   },

@@ -90,13 +90,13 @@ const styles = StyleSheet.create({
   },
   topHintTitle: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.white,
   },
   topHintSubtitle: {
     marginTop: 3,
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.scannerMuted,
   },
   cardFrame: {

@@ -67,7 +67,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     width: 24,
     flexShrink: 0,
     fontFamily: fonts.uiMedium,
-    fontSize: 10.5,
+    fontSize: 12,
     color: colors.muted,
   },
   info: {
@@ -82,7 +82,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   meta: {
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   metaValue: {

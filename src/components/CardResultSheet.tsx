@@ -625,13 +625,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   peekName: {
     fontFamily: fonts.displayMedium,
-    fontSize: 15.5,
+    fontSize: 16,
     color: colors.ink,
   },
   peekMeta: {
     marginTop: 3,
     fontFamily: fonts.ui,
-    fontSize: 10.5,
+    fontSize: 12,
     color: colors.muted,
   },
   peekChevron: {
@@ -712,7 +712,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   setInfo: {
     marginTop: 8,
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.jade,
@@ -731,7 +731,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   badgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -741,7 +741,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   cacheBadgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.brass,
   },
@@ -750,14 +750,14 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   apiBadgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.jade,
   },
   typeLine: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 17,
     color: colors.muted,
   },
@@ -769,7 +769,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   mainPriceLabel: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -786,13 +786,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   secondaryPriceValue: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
   },
   sectionTitle: {
     marginBottom: 10,
     fontFamily: fonts.uiMedium,
-    fontSize: 11.5,
+    fontSize: 14,
     color: colors.ink,
   },
   finishGrid: {
@@ -821,7 +821,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   finishCardLabel: {
     textAlign: 'center',
     fontFamily: fonts.uiBold,
-    fontSize: 8.5,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -832,7 +832,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   finishCardPrice: {
     marginTop: 5,
     fontFamily: fonts.displayMedium,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
@@ -848,7 +848,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   oracleTitle: {
     marginBottom: 5,
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -868,7 +868,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   closeButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
 }));

@@ -256,7 +256,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 12,
+    fontSize: 16,
     letterSpacing: 0.3,
     color: colors.ink,
   },
@@ -270,7 +270,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   intro: {
     marginTop: 12,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 21,
     color: colors.muted,
   },
@@ -278,7 +278,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     marginTop: 34,
     marginBottom: 12,
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -310,7 +310,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   segmentText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.muted,
   },
@@ -326,7 +326,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   previewLabel: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -341,7 +341,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   previewMeta: {
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   previewValue: {

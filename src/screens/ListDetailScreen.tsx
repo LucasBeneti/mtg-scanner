@@ -733,7 +733,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 16,
     letterSpacing: 0.3,
     color: colors.ink,
   },
@@ -766,7 +766,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   summaryLabel: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -800,7 +800,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   rateMeta: {
     flex: 1,
     fontFamily: fonts.ui,
-    fontSize: 1,
+    fontSize: 12,
     color: colors.muted,
   },
   rateRefreshButton: {
@@ -900,7 +900,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   addCardsPrimaryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.onJade,
   },
   addCardsPrimaryButtonArrow: {
@@ -969,12 +969,12 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   stateText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
   },
   errorText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
     color: colors.ember,
@@ -1009,7 +1009,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   emptyText: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     textAlign: 'center',
     color: colors.muted,

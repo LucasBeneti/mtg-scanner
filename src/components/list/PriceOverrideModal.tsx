@@ -298,7 +298,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   cardMeta: {
     marginTop: 4,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.muted,
   },
@@ -345,7 +345,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   pricePrefix: {
     marginRight: 8,
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
   },
   priceInput: {
@@ -358,14 +358,14 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   helperText: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 12.5,
+    fontSize: 12,
     lineHeight: 16,
     color: colors.muted,
   },
   previewText: {
     marginTop: 6,
     fontFamily: fonts.displayMedium,
-    fontSize: 14.5,
+    fontSize: 14,
     color: colors.brass,
     fontVariant: ['tabular-nums'],
   },
@@ -374,7 +374,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     backgroundColor: colors.ash,
     color: colors.ink,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 80,
@@ -433,7 +433,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   removeButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.ember,
   },
 }));

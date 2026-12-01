@@ -257,7 +257,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   brandText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 1.6,
     color: colors.ink,
   },
@@ -266,7 +266,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   brandAction: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1.1,
     color: colors.jade,
   },
@@ -302,7 +302,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   primaryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 14,
+    fontSize: 16,
     letterSpacing: 0.2,
     color: colors.onJade,
   },
@@ -326,13 +326,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   secondaryButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
   },
   secondaryButtonHint: {
     marginTop: 3,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   secondaryArrow: {
@@ -349,14 +349,14 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   sectionTitle: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.muted,
   },
   sectionLink: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.6,
     color: colors.jade,
   },
@@ -373,12 +373,12 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   stateText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
   },
   errorText: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 19,
     color: colors.ember,
     textAlign: 'center',
@@ -408,7 +408,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   emptyText: {
     marginTop: 6,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     color: colors.muted,
   },
@@ -428,13 +428,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   footerTitle: {
     fontFamily: fonts.uiMedium,
-    fontSize: 11.5,
+    fontSize: 16,
     color: colors.ink,
   },
   footerHint: {
     marginTop: 3,
     fontFamily: fonts.ui,
-    fontSize: 10.5,
+    fontSize: 12,
     color: colors.muted,
   },
   footerArrow: {

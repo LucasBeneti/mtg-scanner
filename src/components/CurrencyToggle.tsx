@@ -121,7 +121,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   optionText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.7,
     color: colors.muted,
   },
@@ -130,7 +130,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   disabledLabel: {
     fontFamily: fonts.ui,
-    fontSize: 9,
+    fontSize: 12,
     color: colors.muted,
   },
 }));

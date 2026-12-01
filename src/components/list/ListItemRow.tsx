@@ -268,7 +268,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   name: {
     fontFamily: fonts.displayMedium,
-    fontSize: 15.5,
+    fontSize: 16,
     lineHeight: 20,
     color: colors.ink,
   },
@@ -295,7 +295,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   finishBadgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.jade,
   },
@@ -307,7 +307,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   overrideBadgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.brass,
   },
@@ -319,7 +319,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   noteBadgeText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.muted,
   },
@@ -338,13 +338,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   priceChipValue: {
     flexShrink: 0,
     fontFamily: fonts.uiBold,
-    fontSize: 16.5,
+    fontSize: 16,
     color: colors.brass,
     fontVariant: ['tabular-nums'],
   },
   priceChipSuffix: {
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.brass,
   },
   priceChipIcon: {
@@ -356,7 +356,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   entryPrice: {
     marginTop: 2,
     fontFamily: fonts.ui,
-    fontSize: 9.5,
+    fontSize: 12,
     color: colors.muted,
   },
   footer: {
@@ -407,7 +407,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   totalLabel: {
     fontFamily: fonts.uiBold,
-    fontSize: 8,
+    fontSize: 12,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     color: colors.muted,
@@ -425,7 +425,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   removeButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: colors.ember,

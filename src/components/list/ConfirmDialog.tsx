@@ -123,7 +123,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   message: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     color: colors.muted,
   },
@@ -153,7 +153,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   cancelButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
   confirmButton: {
@@ -162,7 +162,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   confirmButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onJade,
   },
   destructiveButton: {
@@ -175,7 +175,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   destructiveButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onEmber,
   },
 }));

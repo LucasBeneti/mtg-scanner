@@ -1541,7 +1541,7 @@ const styles = StyleSheet.create({
   },
   permissionDescription: {
     fontFamily: fonts.ui,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     color: colors.scannerMuted,
     textAlign: 'center',
@@ -1556,7 +1556,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.white,
   },
   topBar: {
@@ -1578,7 +1578,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 16,
     letterSpacing: 0.3,
     color: colors.white,
   },
@@ -1603,7 +1603,7 @@ const styles = StyleSheet.create({
   },
   listModeLabel: {
     fontFamily: fonts.uiBold,
-    fontSize: 8.5,
+    fontSize: 12,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
     color: colors.jadeLight,
@@ -1616,7 +1616,7 @@ const styles = StyleSheet.create({
   },
   listModeErrorText: {
     fontFamily: fonts.ui,
-    fontSize: 11.5,
+    fontSize: 14,
     lineHeight: 17,
     color: '#F0A18A',
   },
@@ -1640,13 +1640,13 @@ const styles = StyleSheet.create({
   },
   addedToastTitle: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 14,
     color: colors.jadeLight,
   },
   addedToastSubtitle: {
     marginTop: 2,
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.scannerMuted,
   },
   addedToastAction: {
@@ -1657,7 +1657,7 @@ const styles = StyleSheet.create({
   },
   addedToastActionText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.jadeLight,
   },
@@ -1675,7 +1675,7 @@ const styles = StyleSheet.create({
   },
   debugToggleText: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.5,
     color: colors.scannerMuted,
   },
@@ -1697,7 +1697,7 @@ const styles = StyleSheet.create({
   },
   fetchingToastText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 11,
+    fontSize: 14,
     color: colors.white,
   },
   debugPanel: {
@@ -1718,13 +1718,13 @@ const styles = StyleSheet.create({
   },
   debugBadge: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 0.6,
     color: colors.brassBright,
   },
   debugMeta: {
     fontFamily: fonts.ui,
-    fontSize: 9,
+    fontSize: 12,
     color: colors.scannerMuted,
   },
   debugBodyRow: {
@@ -1746,7 +1746,7 @@ const styles = StyleSheet.create({
   },
   cropPlaceholderText: {
     fontFamily: fonts.ui,
-    fontSize: 9,
+    fontSize: 12,
     color: colors.scannerMuted,
   },
   ocrTextBox: {
@@ -1754,7 +1754,7 @@ const styles = StyleSheet.create({
   },
   ocrLabel: {
     fontFamily: fonts.ui,
-    fontSize: 9,
+    fontSize: 12,
     color: colors.scannerMuted,
   },
   parsedLabel: {
@@ -1762,12 +1762,12 @@ const styles = StyleSheet.create({
   },
   ocrRawText: {
     color: '#E8E3D8',
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'monospace',
   },
   parsedValue: {
     color: colors.brassBright,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'monospace',
   },
   parsedValueConfirmed: {
@@ -1782,7 +1782,7 @@ const styles = StyleSheet.create({
   },
   debugFooterText: {
     color: '#8C877C',
-    fontSize: 9,
+    fontSize: 12,
     lineHeight: 12,
     fontFamily: 'monospace',
   },
@@ -1805,7 +1805,7 @@ const styles = StyleSheet.create({
   },
   debugAttemptText: {
     color: '#E8E3D8',
-    fontSize: 9,
+    fontSize: 12,
     lineHeight: 12,
     fontFamily: 'monospace',
   },
@@ -1847,12 +1847,12 @@ const styles = StyleSheet.create({
   },
   corpusButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.white,
   },
   corpusResult: {
     fontFamily: fonts.ui,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.jadeLight,
   },
   shotBanner: {
@@ -1907,7 +1907,7 @@ const styles = StyleSheet.create({
   },
   shotBannerSubtitle: {
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 14,
     lineHeight: 16,
     color: colors.white,
   },
@@ -1971,7 +1971,7 @@ const styles = StyleSheet.create({
   },
   controlButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.4,
     color: colors.white,
   },
@@ -1981,7 +1981,7 @@ const styles = StyleSheet.create({
   controlLabel: {
     marginTop: 8,
     fontFamily: fonts.uiBold,
-    fontSize: 8,
+    fontSize: 12,
     letterSpacing: 1.1,
     color: colors.scannerMuted,
   },
@@ -2022,7 +2022,7 @@ const styles = StyleSheet.create({
   shotLabel: {
     marginTop: 10,
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1.3,
     color: colors.white,
   },

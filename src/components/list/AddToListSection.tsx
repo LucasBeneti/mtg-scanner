@@ -164,7 +164,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   title: {
     fontFamily: fonts.uiBold,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.jade,
@@ -185,13 +185,13 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   metaText: {
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   existingText: {
     marginTop: 8,
     fontFamily: fonts.ui,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 17,
     color: colors.brass,
   },
@@ -264,7 +264,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   addButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.onJade,
   },
   skipButton: {
@@ -276,7 +276,7 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   skipButtonText: {
     fontFamily: fonts.uiMedium,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
 }));
