@@ -1,6 +1,6 @@
 # Refresh de preços manual e em lote
 
-A atualização de cotações acontece somente quando o usuário toca em “Atualizar preços”. O app usa `POST /cards/collection` em lotes de até 75 cartas, respeitando ~550 ms entre requests, e aplica sucesso parcial: atualiza o que voltou, mantém o preço anterior em falhas e mostra um resumo. O refresh altera apenas o preço atual; o preço da última entrada permanece congelado.
+A atualização de cotações acontece somente quando o usuário toca em “Atualizar preços”. O app usa `POST /cards/collection` em lotes de até 75 cartas, respeitando ~550 ms entre requests, e aplica sucesso parcial: atualiza o que voltou, mantém o preço anterior em falhas e mostra um resumo. O refresh altera o preço atual e, oportunisticamente, as URIs de imagem do snapshot (ADR 0006); o preço da última entrada permanece congelado.
 
 ## Alternativas consideradas
 
