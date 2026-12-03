@@ -82,6 +82,7 @@
     "updatedHour_other": "Updated {{count}}h ago",
     "updatedDay_one": "Updated {{count}}d ago",
     "updatedDay_other": "Updated {{count}}d ago",
+    "ageNow": "Just now",
     "ageMin_one": "{{count}} min ago",
     "ageMin_other": "{{count}} min ago",
     "ageHour_one": "{{count}}h ago",
@@ -113,6 +114,15 @@
     "removeButton": "Remove manual price",
     "removeTitle": "Remove manual price",
     "removeConfirm": "Remove the manual price for {{count}} {{copies}} of “{{name}}”? The note will be erased and the item goes back to using the API price."
+  },
+  "cardDetail": {
+    "unitPrice": "Unit price",
+    "quantity": "Quantity",
+    "lineTotal": "Line total",
+    "lastAdded": "Last added",
+    "priceUpdated": "Price updated",
+    "noteTitle": "Note",
+    "close": "Close"
   },
   "addToList": {
     "title": "Add to list",
@@ -267,6 +277,7 @@
     "incrementOf": "Increase the quantity of {{name}}",
     "removeFromList": "Remove {{name}} from the list",
     "openCardDetails": "View details of the last card read",
+    "openCardFromList": "View details of {{name}}",
     "collapseCard": "Collapse card details",
     "finishWithPrice": "{{finish}}, {{price}}",
     "unitPrice": "Unit price",

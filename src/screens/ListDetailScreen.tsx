@@ -14,6 +14,7 @@ import { CurrencyToggle } from '../components/CurrencyToggle';
 import { PressableScale } from '../components/motion/PressableScale';
 import { ThemedStatusBar } from '../components/ThemedStatusBar';
 import { ConfirmDialog } from '../components/list/ConfirmDialog';
+import { ListItemDetailModal } from '../components/list/ListItemDetailModal';
 import { ListItemRow } from '../components/list/ListItemRow';
 import { ListNameModal } from '../components/list/ListNameModal';
 import { PriceOverrideModal } from '../components/list/PriceOverrideModal';
@@ -41,6 +42,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { CardListItem } from '../types/list';
 import { getRelativeUpdate } from '../utils/datetime';
+import { getEffectiveUnitPriceSource } from '../utils/listPrice';
 import { formatRateDate, formatRateMicros } from '../utils/money';
 import type { Translate } from '../i18n/useAppT';
 
@@ -120,6 +122,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   );
   const [itemToClearOverride, setItemToClearOverride] =
     useState<CardListItem | null>(null);
+  const [detailItemId, setDetailItemId] = useState<number | null>(null);
   const [pendingItemId, setPendingItemId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -224,6 +227,25 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     [detail],
   );
 
+  const handleOpenDetail = useCallback(
+    (itemId: number) => {
+      if (!detail) return;
+
+      const item = detail.items.find((candidate) => candidate.id === itemId);
+
+      if (!item) return;
+
+      setDetailItemId(item.id);
+      track('list item detail opened', {
+        list_id: detail.id,
+        finish: item.finish,
+        quantity: item.quantity,
+        price_source: getEffectiveUnitPriceSource(item),
+      });
+    },
+    [detail],
+  );
+
   const handleRefresh = async () => {
     if (!detail || isRefreshing || detail.items.length === 0) {
       return;
@@ -268,6 +290,11 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
       setRefreshProgress(null);
     }
   };
+
+  const detailItem =
+    detailItemId == null
+      ? null
+      : (detail?.items.find((item) => item.id === detailItemId) ?? null);
 
   const countLabel =
     detail == null ? '' : t('lists.cardCount', { count: detail.cardCount });
@@ -372,6 +399,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             onDecrement={handleDecrement}
             onRemove={handleRemoveRequest}
             onEditPrice={handleEditPriceRequest}
+            onOpenDetail={handleOpenDetail}
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
@@ -706,6 +734,18 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             setItemToClearOverride(null);
             setActionError(null);
             await reload();
+          }}
+        />
+      ) : null}
+
+      {detailItem ? (
+        <ListItemDetailModal
+          key={detailItem.id}
+          item={detailItem}
+          onClose={() => setDetailItemId(null)}
+          onEditPrice={() => {
+            setItemToEditPrice(detailItem);
+            setDetailItemId(null);
           }}
         />
       ) : null}

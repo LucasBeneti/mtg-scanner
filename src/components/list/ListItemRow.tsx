@@ -26,6 +26,7 @@ interface ListItemRowProps {
   onDecrement: (itemId: number) => void;
   onRemove: (itemId: number) => void;
   onEditPrice: (itemId: number) => void;
+  onOpenDetail: (itemId: number) => void;
 }
 
 export const ListItemRow = React.memo(function ListItemRow({
@@ -35,6 +36,7 @@ export const ListItemRow = React.memo(function ListItemRow({
   onDecrement,
   onRemove,
   onEditPrice,
+  onOpenDetail,
 }: ListItemRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const { format, formatLineTotal } = useMoney();
@@ -91,143 +93,162 @@ export const ListItemRow = React.memo(function ListItemRow({
 
   return (
     <Animated.View
-      style={[styles.card, isPending && styles.cardPending]}
       entering={FadeInDown.duration(durations.base)}
       exiting={FadeOutDown.duration(durations.fast)}
     >
-      <View style={styles.topRow}>
-        {imageSource && !imageFailed ? (
-          <Image
-            source={imageSource}
-            style={styles.image}
-            resizeMode='cover'
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <View style={[styles.image, styles.imagePlaceholder]}>
-            <Text style={styles.imagePlaceholderText}>?</Text>
-          </View>
-        )}
+      <View style={[styles.card, isPending && styles.cardPending]}>
+        <View style={styles.topRow}>
+          <PressableScale
+            wrapperStyle={styles.detailTapWrapper}
+            style={styles.detailTapArea}
+            onPress={() => onOpenDetail(item.id)}
+            accessibilityRole='button'
+            accessibilityLabel={t('a11y.openCardFromList', {
+              name: displayName,
+            })}
+            hitSlop={2}
+          >
+            {imageSource && !imageFailed ? (
+              <Image
+                source={imageSource}
+                style={styles.image}
+                resizeMode='cover'
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <View style={[styles.image, styles.imagePlaceholder]}>
+                <Text style={styles.imagePlaceholderText}>?</Text>
+              </View>
+            )}
 
-        <View style={styles.info}>
-          <Text style={styles.name} numberOfLines={2}>
-            {displayName}
-          </Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {item.setCode.toUpperCase()} #{item.collectorNumber}
-          </Text>
-
-          <View style={styles.badgeRow}>
-            <View style={styles.finishBadge}>
-              <Text style={styles.finishBadgeText}>
-                {t(`finish.${item.finish}`)}
-              </Text>
-            </View>
-
-            {hasOverride ? (
-              <View
-                style={styles.overrideBadge}
-                accessible
-                accessibilityLabel={t('a11y.manualPrice')}
-              >
-                <Text style={styles.overrideBadgeText}>
-                  {t('lists.manualBadge')}
+            <View style={styles.info}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {displayName}
                 </Text>
+                <Text style={styles.chevron}>›</Text>
               </View>
-            ) : null}
+              <Text style={styles.meta} numberOfLines={1}>
+                {item.setCode.toUpperCase()} #{item.collectorNumber}
+              </Text>
 
-            {item.priceOverrideNote ? (
-              <View
-                style={styles.noteBadge}
-                accessible
-                accessibilityLabel={t('a11y.hasNote')}
-              >
-                <Text style={styles.noteBadgeText}>{t('lists.noteBadge')}</Text>
+              <View style={styles.badgeRow}>
+                <View style={styles.finishBadge}>
+                  <Text style={styles.finishBadgeText}>
+                    {t(`finish.${item.finish}`)}
+                  </Text>
+                </View>
+
+                {hasOverride ? (
+                  <View
+                    style={styles.overrideBadge}
+                    accessible
+                    accessibilityLabel={t('a11y.manualPrice')}
+                  >
+                    <Text style={styles.overrideBadgeText}>
+                      {t('lists.manualBadge')}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {item.priceOverrideNote ? (
+                  <View
+                    style={styles.noteBadge}
+                    accessible
+                    accessibilityLabel={t('a11y.hasNote')}
+                  >
+                    <Text style={styles.noteBadgeText}>
+                      {t('lists.noteBadge')}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-            ) : null}
+
+              {showEntryComparison ? (
+                <Text style={styles.entryPrice}>
+                  {t('lists.entryPriceLine', { price: format(entryPrice) })}
+                </Text>
+              ) : null}
+
+              {showNoCurrent ? (
+                <Text style={styles.entryPrice}>
+                  {t('lists.noCurrentPrice')}
+                </Text>
+              ) : null}
+            </View>
+          </PressableScale>
+
+          <PressableScale
+            style={styles.priceChip}
+            onPress={() => onEditPrice(item.id)}
+            accessibilityRole='button'
+            accessibilityLabel={t('a11y.editPriceOf', { name: displayName })}
+            hitSlop={4}
+          >
+            <Text style={styles.priceChipValue} numberOfLines={1}>
+              {priceMainLabel}
+              {priceSuffixLabel ? (
+                <Text style={styles.priceChipSuffix}> {priceSuffixLabel}</Text>
+              ) : null}
+            </Text>
+            <Text style={styles.priceChipIcon}>✎</Text>
+          </PressableScale>
+        </View>
+
+        <View style={styles.footer}>
+          <View style={styles.stepper}>
+            <PressableScale
+              style={[
+                styles.stepperButton,
+                (item.quantity <= 1 || isPending) && styles.stepperButtonDisabled,
+              ]}
+              onPress={() => onDecrement(item.id)}
+              disabled={item.quantity <= 1 || isPending}
+              accessibilityRole='button'
+              accessibilityLabel={t('a11y.decrementOf', { name: displayName })}
+              hitSlop={6}
+            >
+              <Text style={styles.stepperButtonText}>−</Text>
+            </PressableScale>
+
+            <Animated.Text style={[styles.quantityValue, quantityAnimatedStyle]}>
+              {item.quantity}
+            </Animated.Text>
+
+            <PressableScale
+              style={[
+                styles.stepperButton,
+                isPending && styles.stepperButtonDisabled,
+              ]}
+              onPress={() => onIncrement(item.id)}
+              disabled={isPending}
+              accessibilityRole='button'
+              accessibilityLabel={t('a11y.incrementOf', { name: displayName })}
+              hitSlop={6}
+            >
+              <Text style={styles.stepperButtonText}>+</Text>
+            </PressableScale>
           </View>
 
-          {showEntryComparison ? (
-            <Text style={styles.entryPrice}>
-              {t('lists.entryPriceLine', { price: format(entryPrice) })}
-            </Text>
-          ) : null}
+          <View style={styles.totalBox}>
+            <Text style={styles.totalLabel}>{t('common.total')}</Text>
+            <Text style={styles.totalValue}>{lineTotalLabel}</Text>
+          </View>
 
-          {showNoCurrent ? (
-            <Text style={styles.entryPrice}>{t('lists.noCurrentPrice')}</Text>
-          ) : null}
+          {isPending ? (
+            <ActivityIndicator size='small' color={colors.jade} />
+          ) : (
+            <PressableScale
+              style={styles.removeButton}
+              onPress={() => onRemove(item.id)}
+              accessibilityRole='button'
+              accessibilityLabel={t('a11y.removeFromList', { name: displayName })}
+              hitSlop={6}
+            >
+              <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
+            </PressableScale>
+          )}
         </View>
-
-        <PressableScale
-          style={styles.priceChip}
-          onPress={() => onEditPrice(item.id)}
-          accessibilityRole='button'
-          accessibilityLabel={t('a11y.editPriceOf', { name: displayName })}
-          hitSlop={4}
-        >
-          <Text style={styles.priceChipValue} numberOfLines={1}>
-            {priceMainLabel}
-            {priceSuffixLabel ? (
-              <Text style={styles.priceChipSuffix}> {priceSuffixLabel}</Text>
-            ) : null}
-          </Text>
-          <Text style={styles.priceChipIcon}>✎</Text>
-        </PressableScale>
-      </View>
-
-      <View style={styles.footer}>
-        <View style={styles.stepper}>
-          <PressableScale
-            style={[
-              styles.stepperButton,
-              (item.quantity <= 1 || isPending) && styles.stepperButtonDisabled,
-            ]}
-            onPress={() => onDecrement(item.id)}
-            disabled={item.quantity <= 1 || isPending}
-            accessibilityRole='button'
-            accessibilityLabel={t('a11y.decrementOf', { name: displayName })}
-            hitSlop={6}
-          >
-            <Text style={styles.stepperButtonText}>−</Text>
-          </PressableScale>
-
-          <Animated.Text style={[styles.quantityValue, quantityAnimatedStyle]}>
-            {item.quantity}
-          </Animated.Text>
-
-          <PressableScale
-            style={[
-              styles.stepperButton,
-              isPending && styles.stepperButtonDisabled,
-            ]}
-            onPress={() => onIncrement(item.id)}
-            disabled={isPending}
-            accessibilityRole='button'
-            accessibilityLabel={t('a11y.incrementOf', { name: displayName })}
-            hitSlop={6}
-          >
-            <Text style={styles.stepperButtonText}>+</Text>
-          </PressableScale>
-        </View>
-
-        <View style={styles.totalBox}>
-          <Text style={styles.totalLabel}>{t('common.total')}</Text>
-          <Text style={styles.totalValue}>{lineTotalLabel}</Text>
-        </View>
-
-        {isPending ? (
-          <ActivityIndicator size='small' color={colors.jade} />
-        ) : (
-          <PressableScale
-            style={styles.removeButton}
-            onPress={() => onRemove(item.id)}
-            accessibilityRole='button'
-            accessibilityLabel={t('a11y.removeFromList', { name: displayName })}
-            hitSlop={6}
-          >
-            <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
-          </PressableScale>
-        )}
       </View>
     </Animated.View>
   );
@@ -247,7 +268,16 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     flexDirection: 'row',
     gap: 12,
   },
+  detailTapWrapper: {
+    flex: 1,
+  },
+  detailTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 12,
+  },
   image: {
+    flexShrink: 0,
     width: 48,
     height: 67,
     borderRadius: 8,
@@ -266,11 +296,24 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     flex: 1,
     justifyContent: 'center',
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
   name: {
+    flex: 1,
     fontFamily: fonts.displayMedium,
     fontSize: 16,
     lineHeight: 20,
     color: colors.ink,
+  },
+  chevron: {
+    flexShrink: 0,
+    fontFamily: fonts.ui,
+    fontSize: 18,
+    lineHeight: 20,
+    color: colors.muted,
   },
   meta: {
     marginTop: 3,

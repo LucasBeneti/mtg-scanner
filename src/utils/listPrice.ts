@@ -18,3 +18,15 @@ export function getEffectiveUnitPriceUsdCents(
     item.entryPriceUsdCents
   );
 }
+
+export type EffectivePriceSource = 'manual' | 'current' | 'entry' | 'none';
+
+export function getEffectiveUnitPriceSource(
+  item: PriceFields,
+): EffectivePriceSource {
+  if (item.priceOverrideUsdCents != null) return 'manual';
+  if (item.currentPriceUsdCents != null) return 'current';
+  if (item.entryPriceUsdCents != null) return 'entry';
+
+  return 'none';
+}

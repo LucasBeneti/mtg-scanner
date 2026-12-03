@@ -8,7 +8,11 @@ import type {
   ListDetail,
   ListSummary,
 } from '../types/list';
-import { buildCardSnapshot, getAvailableFinishes } from '../utils/cardSnapshot';
+import {
+  buildCardSnapshot,
+  getAvailableFinishes,
+  withSnapshotImageUris,
+} from '../utils/cardSnapshot';
 import { getEffectiveUnitPriceUsdCents } from '../utils/listPrice';
 import { normalizeListName } from '../utils/listName';
 import {
@@ -73,6 +77,8 @@ export interface ListItemPriceUpdate {
   itemId: number;
   currentPriceUsdCents: number | null;
   priceUpdatedAt: number;
+  imageUriNormal?: string | null;
+  imageUriLarge?: string | null;
 }
 
 export interface SetItemPriceOverrideInput {
@@ -530,6 +536,42 @@ export async function applyListPriceRefresh({
 
   await db.withTransactionAsync(async () => {
     for (const update of updates) {
+      const hasImageUpdate =
+        update.imageUriNormal !== undefined ||
+        update.imageUriLarge !== undefined;
+
+      if (hasImageUpdate) {
+        const row = await db.getFirstAsync<{ card_snapshot_json: string }>(
+          'SELECT card_snapshot_json FROM list_items WHERE id = ?',
+          update.itemId,
+        );
+
+        if (row) {
+          const nextSnapshotJson = withSnapshotImageUris(
+            row.card_snapshot_json,
+            {
+              normal: update.imageUriNormal ?? null,
+              large: update.imageUriLarge ?? null,
+            },
+          );
+
+          if (nextSnapshotJson !== row.card_snapshot_json) {
+            await db.runAsync(
+              `UPDATE list_items
+               SET current_price_usd_cents = ?,
+                   price_updated_at = ?,
+                   card_snapshot_json = ?
+               WHERE id = ?`,
+              update.currentPriceUsdCents,
+              update.priceUpdatedAt,
+              nextSnapshotJson,
+              update.itemId,
+            );
+            continue;
+          }
+        }
+      }
+
       await db.runAsync(
         `UPDATE list_items
          SET current_price_usd_cents = ?, price_updated_at = ?

@@ -50,7 +50,6 @@ export function useSegmentedThumb(activeIndex: number, optionCount: number) {
       ],
       opacity: slot > 0 ? 1 : 0,
     }),
-    [optionCount, slot],
   );
 
   return { onLayout, thumbStyle, thumbWidth: slot };

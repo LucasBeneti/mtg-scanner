@@ -8,7 +8,6 @@ import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { PostHogProvider } from 'posthog-react-native';
 import React, { useEffect } from 'react';
-import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import {
   SafeAreaProvider,
   initialWindowMetrics,
@@ -124,7 +123,6 @@ export default function RootLayout() {
       client={posthog}
       autocapture={{ captureScreens: false, captureTouches: false }}
     >
-      <ReducedMotionConfig mode={ReduceMotion.System} />
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <LocaleProvider>
           <ThemeProvider>

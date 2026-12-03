@@ -1,4 +1,8 @@
 import type { CardListItem } from '../types/list';
+import {
+  getCardImageUriLarge,
+  getCardImageUriNormal,
+} from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
 import {
   applyListPriceRefresh,
@@ -67,6 +71,8 @@ export async function refreshListPrices(
         itemId: item.id,
         currentPriceUsdCents,
         priceUpdatedAt,
+        imageUriNormal: getCardImageUriNormal(card),
+        imageUriLarge: getCardImageUriLarge(card),
       });
 
       if (currentPriceUsdCents == null) {

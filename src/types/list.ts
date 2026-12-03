@@ -29,6 +29,7 @@ export interface CardListSnapshot {
   rarity: ScryfallCard['rarity'];
   typeLine: string;
   imageUriNormal: string | null;
+  imageUriLarge?: string | null;
   finishes: CardFinish[];
 }
 

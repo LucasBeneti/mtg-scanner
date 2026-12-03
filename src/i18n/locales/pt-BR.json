@@ -82,6 +82,7 @@
     "updatedHour_other": "Atualizado há {{count}}h",
     "updatedDay_one": "Atualizado há {{count}}d",
     "updatedDay_other": "Atualizado há {{count}}d",
+    "ageNow": "Agora",
     "ageMin_one": "há {{count}} min",
     "ageMin_other": "há {{count}} min",
     "ageHour_one": "há {{count}}h",
@@ -113,6 +114,15 @@
     "removeButton": "Remover preço manual",
     "removeTitle": "Remover preço manual",
     "removeConfirm": "Remover o preço manual de {{count}} {{copies}} de “{{name}}”? A observação será apagada e o item volta a usar a cotação da API."
+  },
+  "cardDetail": {
+    "unitPrice": "Preço unitário",
+    "quantity": "Quantidade",
+    "lineTotal": "Total da linha",
+    "lastAdded": "Última adição",
+    "priceUpdated": "Preço atualizado",
+    "noteTitle": "Observação",
+    "close": "Fechar"
   },
   "addToList": {
     "title": "Adicionar à lista",
@@ -267,6 +277,7 @@
     "incrementOf": "Aumentar quantidade de {{name}}",
     "removeFromList": "Remover {{name}} da lista",
     "openCardDetails": "Ver detalhes da última carta lida",
+    "openCardFromList": "Ver detalhes de {{name}}",
     "collapseCard": "Recolher detalhes da carta",
     "finishWithPrice": "{{finish}}, {{price}}",
     "unitPrice": "Preço unitário",

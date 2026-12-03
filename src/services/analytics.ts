@@ -216,6 +216,12 @@ export interface AnalyticsEvents {
     finish: 'normal' | 'foil' | 'etched';
     quantity: number;
   };
+  'list item detail opened': {
+    list_id: number;
+    finish: 'normal' | 'foil' | 'etched';
+    quantity: number;
+    price_source: 'manual' | 'current' | 'entry' | 'none';
+  };
   'list item price overridden': {
     list_id: number;
     finish: 'normal' | 'foil' | 'etched';
