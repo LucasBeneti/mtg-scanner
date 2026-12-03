@@ -2,6 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAppT } from '../i18n/useAppT';
 import {
+  getCachedListSummaries,
+  mergeCachedListSummaries,
+  replaceCachedListSummaries,
+} from '../services/listSummaryCache';
+import {
   getAllListSummaries,
   getRecentListSummaries,
 } from '../services/listsRepository';
@@ -16,8 +21,13 @@ interface UseListSummariesResult {
 
 export function useListSummaries(limit?: number): UseListSummariesResult {
   const t = useAppT();
-  const [summaries, setSummaries] = useState<ListSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
+  const cachedSummaries = getCachedListSummaries();
+  const initialSummaries =
+    limit == null ? cachedSummaries : cachedSummaries.slice(0, limit);
+
+  const [summaries, setSummaries] = useState<ListSummary[]>(initialSummaries);
+  const [isLoading, setIsLoading] = useState(initialSummaries.length === 0);
   const [error, setError] = useState<string | null>(null);
 
   const loadSummaries = useCallback(async (): Promise<ListSummary[]> => {
@@ -28,19 +38,32 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
     return getRecentListSummaries(limit);
   }, [limit]);
 
+  const applySummaries = useCallback(
+    (fresh: ListSummary[]) => {
+      setSummaries(limit == null ? fresh : fresh.slice(0, limit));
+
+      if (limit == null) {
+        replaceCachedListSummaries(fresh);
+      } else {
+        mergeCachedListSummaries(fresh);
+      }
+    },
+    [limit],
+  );
+
   const reload = useCallback(async () => {
     setError(null);
 
     try {
       const result = await loadSummaries();
-      setSummaries(result);
+      applySummaries(result);
     } catch (loadError) {
       console.warn('[lists] falha ao carregar listas', loadError);
       setError(t('errors.loadLists'));
     } finally {
       setIsLoading(false);
     }
-  }, [loadSummaries, t]);
+  }, [applySummaries, loadSummaries, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,7 +74,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
           const result = await loadSummaries();
 
           if (active) {
-            setSummaries(result);
+            applySummaries(result);
             setError(null);
           }
         } catch (loadError) {
@@ -70,7 +93,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
       return () => {
         active = false;
       };
-    }, [loadSummaries, t]),
+    }, [applySummaries, loadSummaries, t]),
   );
 
   return { summaries, isLoading, error, reload };

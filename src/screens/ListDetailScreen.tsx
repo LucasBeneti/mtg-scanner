@@ -10,6 +10,8 @@ import { ListHeader } from '../components/list/ListHeader';
 import { ListModals, type ListModal } from '../components/list/ListModals';
 import { ListItemRow } from '../components/list/ListItemRow';
 import { useListDetail } from '../hooks/useListDetail';
+import { deleteCachedListDetail } from '../services/listDetailCache';
+import { deleteCachedListSummary } from '../services/listSummaryCache';
 import { track } from '../services/analytics';
 import {
   clearItemPriceOverride,
@@ -179,6 +181,8 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     if (!detail) return;
 
     await deleteList(detail.id);
+    deleteCachedListDetail(detail.id);
+    deleteCachedListSummary(detail.id);
     track('list deleted', {
       list_id: detail.id,
       card_count: detail.cardCount,
