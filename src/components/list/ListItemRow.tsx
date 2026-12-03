@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppT } from '../../i18n/useAppT';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -13,7 +13,6 @@ import { useMoney } from '../../hooks/useMoney';
 import { getCardImageSourceFromUri } from '../../services/scryfall';
 import { makeStyles } from '../../theme/makeStyles';
 import { durations, pressSpring } from '../../theme/motion';
-import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
 import { PressableScale } from '../motion/PressableScale';
 import type { CardListItem } from '../../types/list';
@@ -21,16 +20,14 @@ import { getEffectiveUnitPriceUsdCents } from '../../utils/listPrice';
 
 interface ListItemRowProps {
   item: CardListItem;
-  isPending: boolean;
-  onIncrement: (itemId: number) => void;
-  onDecrement: (itemId: number) => void;
-  onRemove: (itemId: number) => void;
-  onOpenDetail: (itemId: number) => void;
+  onIncrement: (item: CardListItem) => void;
+  onDecrement: (item: CardListItem) => void;
+  onRemove: (item: CardListItem) => void;
+  onOpenDetail: (item: CardListItem) => void;
 }
 
 export const ListItemRow = React.memo(function ListItemRow({
   item,
-  isPending,
   onIncrement,
   onDecrement,
   onRemove,
@@ -39,9 +36,12 @@ export const ListItemRow = React.memo(function ListItemRow({
   const [imageFailed, setImageFailed] = useState(false);
   const { format, formatLineTotal } = useMoney();
   const t = useAppT();
-  const { colors } = useTheme();
   const styles = useStyles();
-  const imageSource = getCardImageSourceFromUri(item.snapshot.imageUriNormal);
+  // Fonte de imagem estável: evita recriar o objeto `source` a cada render.
+  const imageSource = useMemo(
+    () => getCardImageSourceFromUri(item.snapshot.imageUriNormal),
+    [item.snapshot.imageUriNormal],
+  );
   const hasOverride = item.priceOverrideUsdCents != null;
   const currentPrice = item.currentPriceUsdCents;
   const entryPrice = item.entryPriceUsdCents;
@@ -81,12 +81,12 @@ export const ListItemRow = React.memo(function ListItemRow({
       entering={FadeInDown.duration(durations.base)}
       exiting={FadeOutDown.duration(durations.fast)}
     >
-      <View style={[styles.card, isPending && styles.cardPending]}>
+      <View style={styles.card}>
         <View style={styles.topRow}>
           <PressableScale
             wrapperStyle={styles.detailTapWrapper}
             style={styles.detailTapArea}
-            onPress={() => onOpenDetail(item.id)}
+            onPress={() => onOpenDetail(item)}
             accessibilityRole='button'
             accessibilityLabel={t('a11y.openCardFromList', {
               name: displayName,
@@ -169,10 +169,10 @@ export const ListItemRow = React.memo(function ListItemRow({
             <PressableScale
               style={[
                 styles.stepperButton,
-                (item.quantity <= 1 || isPending) && styles.stepperButtonDisabled,
+                item.quantity <= 1 && styles.stepperButtonDisabled,
               ]}
-              onPress={() => onDecrement(item.id)}
-              disabled={item.quantity <= 1 || isPending}
+              onPress={() => onDecrement(item)}
+              disabled={item.quantity <= 1}
               accessibilityRole='button'
               accessibilityLabel={t('a11y.decrementOf', { name: displayName })}
               hitSlop={6}
@@ -185,12 +185,8 @@ export const ListItemRow = React.memo(function ListItemRow({
             </Animated.Text>
 
             <PressableScale
-              style={[
-                styles.stepperButton,
-                isPending && styles.stepperButtonDisabled,
-              ]}
-              onPress={() => onIncrement(item.id)}
-              disabled={isPending}
+              style={styles.stepperButton}
+              onPress={() => onIncrement(item)}
               accessibilityRole='button'
               accessibilityLabel={t('a11y.incrementOf', { name: displayName })}
               hitSlop={6}
@@ -204,19 +200,15 @@ export const ListItemRow = React.memo(function ListItemRow({
             <Text style={styles.totalValue}>{lineTotalLabel}</Text>
           </View>
 
-          {isPending ? (
-            <ActivityIndicator size='small' color={colors.jade} />
-          ) : (
-            <PressableScale
-              style={styles.removeButton}
-              onPress={() => onRemove(item.id)}
-              accessibilityRole='button'
-              accessibilityLabel={t('a11y.removeFromList', { name: displayName })}
-              hitSlop={6}
-            >
-              <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
-            </PressableScale>
-          )}
+          <PressableScale
+            style={styles.removeButton}
+            onPress={() => onRemove(item)}
+            accessibilityRole='button'
+            accessibilityLabel={t('a11y.removeFromList', { name: displayName })}
+            hitSlop={6}
+          >
+            <Text style={styles.removeButtonText}>{t('common.remove')}</Text>
+          </PressableScale>
         </View>
       </View>
     </Animated.View>
@@ -229,9 +221,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     backgroundColor: colors.surface,
     padding: 14,
     ...shadows.card,
-  },
-  cardPending: {
-    opacity: 0.7,
   },
   topRow: {
     flexDirection: 'row',

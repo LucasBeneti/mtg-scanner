@@ -1,10 +1,36 @@
 import * as SQLite from 'expo-sqlite';
 import { migrateDatabase } from './migrations';
+import { enqueueTransaction } from './transactionQueue';
 
 /** Banco único do app: cache de cartas + listas. */
 export const DATABASE_NAME = 'mtg_scanner_cache.db';
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+/**
+ * Transações do banco compartilhado passam por uma fila global: o
+ * `withTransactionAsync` do expo-sqlite não é reentrante e transações
+ * concorrentes se corrompem mutuamente (BEGIN aninhado + ROLLBACK que
+ * encerra a transação alheia). Os demais métodos são delegados como estão.
+ */
+function serializeTransactions(
+  db: SQLite.SQLiteDatabase,
+): SQLite.SQLiteDatabase {
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      if (property === 'withTransactionAsync') {
+        return ((task: () => Promise<void>) =>
+          enqueueTransaction(() =>
+            target.withTransactionAsync(task),
+          )) as SQLite.SQLiteDatabase['withTransactionAsync'];
+      }
+
+      const value = Reflect.get(target, property, target);
+
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
 
 /**
  * Abre (uma única vez) o banco compartilhado e garante que as migrations
@@ -23,7 +49,7 @@ export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
 
       await migrateDatabase(db);
 
-      return db;
+      return serializeTransactions(db);
     })();
 
     databasePromise = promise;

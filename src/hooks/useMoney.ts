@@ -5,7 +5,7 @@ import {
   formatUsdCents,
 } from '../utils/money';
 import type { Currency } from '../types/currency';
-import { useFxRate } from './useFxRate';
+import { useFxData } from './useFxRate';
 import { useLocale } from '../i18n/LocaleProvider';
 
 interface UseMoneyResult {
@@ -17,7 +17,7 @@ interface UseMoneyResult {
 }
 
 export function useMoney(): UseMoneyResult {
-  const { currency, rate } = useFxRate();
+  const { currency, rate } = useFxData();
   const { locale } = useLocale();
 
   return useMemo(() => {

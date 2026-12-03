@@ -20,9 +20,18 @@ import type { Currency } from '../types/currency';
 
 export const CURRENCY_SETTING_KEY = 'fx:display-currency';
 
-interface FxRateContextValue {
+/**
+ * Dados que mudam a formatação de preços: separados dos flags de status
+ * para que um spinner ou um erro não re-renderize consumidores que só
+ * leem a moeda e a cotação (linhas da lista, `useMoney`).
+ */
+interface FxData {
   rate: FxRate | null;
   currency: Currency;
+  setCurrency: (currency: Currency) => void;
+}
+
+interface FxStatus {
   /** Existe cotação disponível para converter. */
   isAvailable: boolean;
   /** Buscando a primeira cotação (não há valor em mãos). */
@@ -32,11 +41,13 @@ interface FxRateContextValue {
   /** A cotação em cache já passou do TTL. */
   isStale: boolean;
   error: string | null;
-  setCurrency: (currency: Currency) => void;
   refresh: () => Promise<void>;
 }
 
-const FxRateContext = createContext<FxRateContextValue | null>(null);
+export interface FxRateContextValue extends FxData, FxStatus {}
+
+const FxDataContext = createContext<FxData | null>(null);
+const FxStatusContext = createContext<FxStatus | null>(null);
 
 function isExpired(rate: FxRate | null): boolean {
   return rate == null || Date.now() - rate.fetchedAt >= FX_TTL_MS;
@@ -202,41 +213,56 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     await fetchRate({ force: true });
   }, [fetchRate]);
 
-  const value = useMemo<FxRateContextValue>(
+  const dataValue = useMemo<FxData>(
+    () => ({ rate, currency, setCurrency }),
+    [rate, currency, setCurrency],
+  );
+
+  const statusValue = useMemo<FxStatus>(
     () => ({
-      rate,
-      currency,
       isAvailable: rate != null,
       isLoading,
       isRefreshing,
       isStale,
       error,
-      setCurrency,
       refresh,
     }),
-    [
-      rate,
-      currency,
-      isLoading,
-      isRefreshing,
-      isStale,
-      error,
-      setCurrency,
-      refresh,
-    ],
+    [isLoading, isRefreshing, isStale, error, rate, refresh],
   );
 
   return (
-    <FxRateContext.Provider value={value}>{children}</FxRateContext.Provider>
+    <FxDataContext.Provider value={dataValue}>
+      <FxStatusContext.Provider value={statusValue}>
+        {children}
+      </FxStatusContext.Provider>
+    </FxDataContext.Provider>
   );
 }
 
-export function useFxRate(): FxRateContextValue {
-  const context = useContext(FxRateContext);
+export function useFxData(): FxData {
+  const context = useContext(FxDataContext);
 
   if (!context) {
-    throw new Error('useFxRate deve ser usado dentro de <FxRateProvider>');
+    throw new Error('useFxData deve ser usado dentro de <FxRateProvider>');
   }
 
   return context;
+}
+
+export function useFxStatus(): FxStatus {
+  const context = useContext(FxStatusContext);
+
+  if (!context) {
+    throw new Error('useFxStatus deve ser usado dentro de <FxRateProvider>');
+  }
+
+  return context;
+}
+
+/** Visão completa (dados + status) para telas e modais que exibem ambos. */
+export function useFxRate(): FxRateContextValue {
+  const data = useFxData();
+  const status = useFxStatus();
+
+  return { ...data, ...status };
 }

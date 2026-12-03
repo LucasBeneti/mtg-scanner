@@ -13,7 +13,7 @@ import {
   getAvailableFinishes,
   withSnapshotImageUris,
 } from '../utils/cardSnapshot';
-import { getEffectiveUnitPriceUsdCents } from '../utils/listPrice';
+import { calculateListTotals } from '../utils/listPrice';
 import { normalizeListName } from '../utils/listName';
 import {
   InvalidPriceOverrideError,
@@ -178,24 +178,6 @@ function mapListItemRow(row: ListItemRow): CardListItem {
     priceOverrideUpdatedAt: row.price_override_updated_at,
     createdAt: row.created_at,
   };
-}
-
-function calculateListTotals(items: CardListItem[]): {
-  cardCount: number;
-  estimatedValueUsdCents: number;
-} {
-  return items.reduce(
-    (totals, item) => {
-      const unitPrice = getEffectiveUnitPriceUsdCents(item);
-      const value = unitPrice == null ? 0 : unitPrice * item.quantity;
-
-      return {
-        cardCount: totals.cardCount + item.quantity,
-        estimatedValueUsdCents: totals.estimatedValueUsdCents + value,
-      };
-    },
-    { cardCount: 0, estimatedValueUsdCents: 0 },
-  );
 }
 
 async function getListSummaries(limit?: number): Promise<ListSummary[]> {
@@ -443,64 +425,62 @@ export async function addCardToList(input: AddCardToListInput): Promise<void> {
   });
 }
 
-export async function incrementItemQuantity(itemId: number): Promise<void> {
+export async function incrementItemQuantity(itemId: number): Promise<number> {
   const db = await getDatabase();
 
+  let nextQuantity = 0;
+
   await db.withTransactionAsync(async () => {
-    const item = await db.getFirstAsync<{ list_id: number }>(
-      'SELECT list_id FROM list_items WHERE id = ?',
+    const item = await db.getFirstAsync<{ quantity: number }>(
+      'SELECT quantity FROM list_items WHERE id = ?',
       itemId,
     );
 
     if (!item) {
       throw new ListItemNotFoundError(itemId);
     }
-
-    const now = Date.now();
 
     await db.runAsync(
       'UPDATE list_items SET quantity = quantity + 1 WHERE id = ?',
       itemId,
     );
 
-    await db.runAsync(
-      'UPDATE lists SET last_accessed_at = ? WHERE id = ?',
-      now,
-      item.list_id,
-    );
+    nextQuantity = item.quantity + 1;
   });
+
+  return nextQuantity;
 }
 
-export async function decrementItemQuantity(itemId: number): Promise<void> {
+/** Diminui a quantidade (no-op abaixo de 1) e devolve o valor resultante. */
+export async function decrementItemQuantity(itemId: number): Promise<number> {
   const db = await getDatabase();
 
+  let nextQuantity = 0;
+
   await db.withTransactionAsync(async () => {
-    const item = await db.getFirstAsync<{
-      list_id: number;
-      quantity: number;
-    }>('SELECT list_id, quantity FROM list_items WHERE id = ?', itemId);
+    const item = await db.getFirstAsync<{ quantity: number }>(
+      'SELECT quantity FROM list_items WHERE id = ?',
+      itemId,
+    );
 
     if (!item) {
       throw new ListItemNotFoundError(itemId);
     }
 
     if (item.quantity <= 1) {
+      nextQuantity = item.quantity;
       return;
     }
-
-    const now = Date.now();
 
     await db.runAsync(
       'UPDATE list_items SET quantity = quantity - 1 WHERE id = ?',
       itemId,
     );
 
-    await db.runAsync(
-      'UPDATE lists SET last_accessed_at = ? WHERE id = ?',
-      now,
-      item.list_id,
-    );
+    nextQuantity = item.quantity - 1;
   });
+
+  return nextQuantity;
 }
 
 export async function removeListItem(itemId: number): Promise<void> {
