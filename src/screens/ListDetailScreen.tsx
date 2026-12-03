@@ -216,17 +216,6 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     [detail],
   );
 
-  const handleEditPriceRequest = useCallback(
-    (itemId: number) => {
-      const item = detail?.items.find((candidate) => candidate.id === itemId);
-
-      if (item) {
-        setItemToEditPrice(item);
-      }
-    },
-    [detail],
-  );
-
   const handleOpenDetail = useCallback(
     (itemId: number) => {
       if (!detail) return;
@@ -398,7 +387,6 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
             onIncrement={handleIncrement}
             onDecrement={handleDecrement}
             onRemove={handleRemoveRequest}
-            onEditPrice={handleEditPriceRequest}
             onOpenDetail={handleOpenDetail}
           />
         )}

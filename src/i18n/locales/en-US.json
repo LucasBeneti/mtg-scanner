@@ -17,7 +17,6 @@
     "total": "Total",
     "noPrice": "No price",
     "perUnit": "/ ea.",
-    "perUnitEntry": "/ ea. (entry)",
     "loadingLists": "Loading lists...",
     "loadingList": "Loading list..."
   },
@@ -118,7 +117,6 @@
   "cardDetail": {
     "unitPrice": "Unit price",
     "quantity": "Quantity",
-    "lineTotal": "Line total",
     "lastAdded": "Last added",
     "priceUpdated": "Price updated",
     "noteTitle": "Note",

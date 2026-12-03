@@ -97,10 +97,6 @@ export function ListItemDetailModal({
     item.currentPriceUsdCents == null
       ? t('common.noPrice')
       : `${format(item.currentPriceUsdCents)} ${t('common.perUnit')}`;
-  const entryPriceLabel =
-    item.entryPriceUsdCents == null
-      ? '—'
-      : `${format(item.entryPriceUsdCents)} ${t('common.perUnit')}`;
   const lastAddedLabel = formatShortDate(item.lastAddedAt, locale);
   const overrideEditedLabel = formatShortDate(
     item.priceOverrideUpdatedAt,
@@ -250,6 +246,7 @@ export function ListItemDetailModal({
             style={[styles.button, styles.editButton]}
             onPress={onEditPrice}
             accessibilityRole='button'
+            accessibilityLabel={t('a11y.editPriceOf', { name: displayName })}
           >
             <Text style={styles.editButtonText}>
               {t('priceOverride.title')}

@@ -21,7 +21,7 @@ O override é gravado em `price_override_usd_cents`, sempre em USD, e vence o Cu
 
 - O override é **por List item** (Printing + Finish), não global. Listas seguem independentes (ADR 0003).
 - É **unitário**: o total da linha e o Estimated value usam `quantity × preço efetivo`.
-- No row, o sinal é mínimo: badge `Manual`, chip `obs.` quando há observação, e o preço manual clicável. Mercado, entrada, observação completa e data ficam no detalhe somente leitura do item (ADR 0006); o modal "Editar preço" continua sendo o lugar de edição.
+- No row, o sinal é mínimo: badge `Manual` e chip `obs.` quando há observação. O preço efetivo, mercado, observação completa e data ficam no detalhe somente leitura do item (ADR 0006); quando a entrada difere do mercado, o row ainda mostra a linha de comparação. O modal "Editar preço" é o único lugar de edição.
 - O input segue a moeda ativa (BRL converte para USD na cotação do momento); só o valor em USD é persistido, então o valor em R$ pode variar alguns centavos após salvar.
 - Valores válidos: `0` até US$ 99.000.000,00, arredondados ao centavo. Negativo, vazio e não numérico são rejeitados.
 - Salvar um preço igual ao mercado ainda cria o override: a intenção de anotar/editar é registrada mesmo sem mudança de valor.

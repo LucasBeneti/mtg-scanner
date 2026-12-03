@@ -25,7 +25,6 @@ interface ListItemRowProps {
   onIncrement: (itemId: number) => void;
   onDecrement: (itemId: number) => void;
   onRemove: (itemId: number) => void;
-  onEditPrice: (itemId: number) => void;
   onOpenDetail: (itemId: number) => void;
 }
 
@@ -35,7 +34,6 @@ export const ListItemRow = React.memo(function ListItemRow({
   onIncrement,
   onDecrement,
   onRemove,
-  onEditPrice,
   onOpenDetail,
 }: ListItemRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -49,19 +47,6 @@ export const ListItemRow = React.memo(function ListItemRow({
   const entryPrice = item.entryPriceUsdCents;
   const effectivePrice = getEffectiveUnitPriceUsdCents(item);
   const displayName = item.snapshot.printedName ?? item.snapshot.name;
-  const priceMainLabel = hasOverride
-    ? format(item.priceOverrideUsdCents)
-    : currentPrice != null
-      ? format(currentPrice)
-      : entryPrice != null
-        ? format(entryPrice)
-        : t('common.noPrice');
-  const priceSuffixLabel =
-    hasOverride || currentPrice != null
-      ? t('common.perUnit')
-      : entryPrice != null
-        ? t('common.perUnitEntry')
-        : null;
   const lineTotalLabel = formatLineTotal(effectivePrice, item.quantity);
   const showEntryComparison =
     !hasOverride &&
@@ -176,22 +161,6 @@ export const ListItemRow = React.memo(function ListItemRow({
                 </Text>
               ) : null}
             </View>
-          </PressableScale>
-
-          <PressableScale
-            style={styles.priceChip}
-            onPress={() => onEditPrice(item.id)}
-            accessibilityRole='button'
-            accessibilityLabel={t('a11y.editPriceOf', { name: displayName })}
-            hitSlop={4}
-          >
-            <Text style={styles.priceChipValue} numberOfLines={1}>
-              {priceMainLabel}
-              {priceSuffixLabel ? (
-                <Text style={styles.priceChipSuffix}> {priceSuffixLabel}</Text>
-              ) : null}
-            </Text>
-            <Text style={styles.priceChipIcon}>✎</Text>
           </PressableScale>
         </View>
 
@@ -365,36 +334,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     fontSize: 12,
     letterSpacing: 0.4,
     color: colors.muted,
-  },
-  priceChip: {
-    alignSelf: 'center',
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brassSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  priceChipValue: {
-    flexShrink: 0,
-    fontFamily: fonts.uiBold,
-    fontSize: 16,
-    color: colors.brass,
-    fontVariant: ['tabular-nums'],
-  },
-  priceChipSuffix: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.brass,
-  },
-  priceChipIcon: {
-    flexShrink: 0,
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    color: colors.brass,
   },
   entryPrice: {
     marginTop: 2,

@@ -17,7 +17,6 @@
     "total": "Total",
     "noPrice": "Sem cotação",
     "perUnit": "/ un.",
-    "perUnitEntry": "/ un. (entrada)",
     "loadingLists": "Carregando listas...",
     "loadingList": "Carregando lista..."
   },
@@ -118,7 +117,6 @@
   "cardDetail": {
     "unitPrice": "Preço unitário",
     "quantity": "Quantidade",
-    "lineTotal": "Total da linha",
     "lastAdded": "Última adição",
     "priceUpdated": "Preço atualizado",
     "noteTitle": "Observação",
