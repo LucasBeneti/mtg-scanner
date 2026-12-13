@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseCollectorShot, type OcrLine } from '../collectorParser.ts';
+import type { SetCodeRepair } from '../setCodeRepair.ts';
 import {
   collectCandidates,
   evaluateAttempts,
@@ -121,4 +122,99 @@ test('candidatos são ordenados por confiança da regra', () => {
   assert.equal(candidates[0].setCode, 'blb');
   assert.ok(candidates.length >= 3);
   assert.equal(candidates[candidates.length - 1].rule, 'pair');
+});
+
+function repairStub(raw: string): SetCodeRepair | null {
+  if (raw === 'bl8') return { code: 'blb', exact: false };
+  if (raw === '8lb') return { code: 'blb', exact: false };
+  if (raw === 'blb') return { code: 'blb', exact: true };
+  return null;
+}
+
+test('siglas que corrigem para a mesma edição votam juntas', () => {
+  const decision = evaluateAttempts(
+    [attempt('base', looseLines('BL8')), attempt('farther', looseLines('BLB'))],
+    { elapsedMs: 200, hasMore: false, repair: repairStub },
+  );
+
+  assert.equal(decision.kind, 'accept');
+  assert.deepEqual(decision.kind === 'accept' && decision.info, {
+    setCode: 'blb',
+    collectorNumber: '64',
+    rawMatch: 'BLB • 064',
+  });
+});
+
+test('o consenso prefere a leitura exata mesmo com score menor', () => {
+  const misread = attempt('base', [
+    line('064/280 R', 200, 30),
+    line('BL8 e EN', 220, 30),
+  ]);
+  const exact = attempt('farther', [
+    line('064/280 R', 200, 20),
+    line('BLB e EN', 220, 20),
+  ]);
+
+  const decision = evaluateAttempts([misread, exact], {
+    elapsedMs: 200,
+    hasMore: false,
+    repair: repairStub,
+  });
+
+  assert.equal(decision.kind, 'accept');
+  assert.equal(
+    decision.kind === 'accept' && decision.info.rawMatch,
+    'BLB • 064',
+  );
+});
+
+test('siglas igualmente corrigidas escolhem o representante de maior score', () => {
+  const closer = attempt('base', [
+    line('064/280 R', 200, 30),
+    line('BL8 e EN', 220, 30),
+  ]);
+  const farther = attempt('farther', [
+    line('064/280 R', 200, 20),
+    line('8LB e EN', 220, 20),
+  ]);
+
+  const decision = evaluateAttempts([closer, farther], {
+    elapsedMs: 200,
+    hasMore: false,
+    repair: repairStub,
+  });
+
+  assert.equal(decision.kind, 'accept');
+  assert.equal(
+    decision.kind === 'accept' && decision.info.rawMatch,
+    'BL8 • 064',
+  );
+});
+
+test('sigla sem correção possível vota pela leitura crua', () => {
+  const decision = evaluateAttempts(
+    [attempt('base', looseLines('BL8')), attempt('farther', looseLines('DMU'))],
+    { elapsedMs: 200, hasMore: false, repair: repairStub },
+  );
+
+  assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
+});
+
+test('correção da sigla não fabrica consenso com uma leitura só', () => {
+  const decision = evaluateAttempts([attempt('base', looseLines('BL8'))], {
+    elapsedMs: 200,
+    hasMore: false,
+    repair: repairStub,
+  });
+
+  assert.deepEqual(decision, { kind: 'reject', reason: 'unconfirmed' });
+});
+
+test('sem repair, siglas com uma letra trocada seguem sendo discordância', () => {
+  const decision = evaluateAttempts(
+    [attempt('base', looseLines('BL8')), attempt('farther', looseLines('BLB'))],
+    { elapsedMs: 200, hasMore: false },
+  );
+
+  assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
 });

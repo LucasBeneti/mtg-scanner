@@ -5,26 +5,18 @@ import type {
   ShotRejectReason,
 } from './collectorParser';
 import type { ParsedCollectorInfo } from '../types/card';
-
-/**
- * Regras de parada da escada de OCR, isoladas do I/O para poderem ser
- * testadas sem câmera, ML Kit ou sistema de arquivos.
- */
+import type { SetCodeRepair } from './setCodeRepair';
 
 export type LadderRejectReason =
   | ShotRejectReason
   | 'disagreement'
-  /** Uma única leitura frouxa, sem tempo/degraus para corroborar. */
   | 'unconfirmed';
 
-/** Tempo máximo gasto no OCR de uma foto antes de parar de tentar novos degraus. */
 export const OCR_DEADLINE_MS = 1200;
 
-/** Abaixo disso não vale começar outro degrau: ele atrasaria o resultado. */
 export const MIN_RUNG_BUDGET_MS = 220;
 
 export interface LadderAttempt {
-  /** Id da variante de recorte usada (`base`, `closer`, ...). */
   variantId: string;
   parsed: ShotParseResult;
   durationMs: number;
@@ -37,9 +29,9 @@ export type LadderDecision =
 
 export interface LadderPolicy {
   elapsedMs: number;
-  /** Ainda existem degraus não tentados. */
   hasMore: boolean;
   deadlineMs?: number;
+  repair?: (raw: string) => SetCodeRepair | null;
 }
 
 /**
@@ -51,6 +43,8 @@ export interface LadderPolicy {
  *   de baixo) só é aceita quando dois degraus diferentes concordam com o mesmo
  *   código. Rodapé inventado pelo OCR costuma variar entre recortes; uma
  *   leitura real se repete.
+ * - Siglas que corrigem para a **mesma** edição votam juntas no consenso
+ *   (`policy.repair`): `bl8` e `blb` são uma leitura confirmada, não duas.
  * - Sem consenso e sem degraus restantes, o resultado é `disagreement` — nunca
  *   uma consulta à Scryfall.
  */
@@ -63,7 +57,7 @@ export function evaluateAttempts(
     return { kind: 'accept', info: strict, rule: 'strict' };
   }
 
-  const consensus = looseConsensus(attempts);
+  const consensus = looseConsensus(attempts, policy.repair);
   if (consensus) {
     return { kind: 'accept', info: consensus.info, rule: consensus.rule };
   }
@@ -98,7 +92,9 @@ export function evaluateAttempts(
 
 function looseAttempts(attempts: LadderAttempt[]): LadderAttempt[] {
   return attempts.filter(
-    (attempt) => attempt.parsed.info !== null && attempt.parsed.candidate?.rule !== 'strict',
+    (attempt) =>
+      attempt.parsed.info !== null &&
+      attempt.parsed.candidate?.rule !== 'strict',
   );
 }
 
@@ -125,13 +121,22 @@ function bestStrict(attempts: LadderAttempt[]): ParsedCollectorInfo | null {
   return bestInfo;
 }
 
+interface LooseVote {
+  info: ParsedCollectorInfo;
+  count: number;
+  rule: OcrRule;
+  score: number;
+  /** Sigla do voto já corrigida contra a lista real de edições. */
+  normalizedCode: string;
+  /** O representante tinha sigla exatamente conhecida (nenhuma correção). */
+  exact: boolean;
+}
+
 function looseConsensus(
   attempts: LadderAttempt[],
+  repair?: (raw: string) => SetCodeRepair | null,
 ): { info: ParsedCollectorInfo; rule: OcrRule } | null {
-  const votes = new Map<
-    string,
-    { info: ParsedCollectorInfo; count: number; rule: OcrRule; score: number }
-  >();
+  const votes = new Map<string, LooseVote>();
 
   for (const attempt of attempts) {
     const candidate = attempt.parsed.candidate;
@@ -141,13 +146,35 @@ function looseConsensus(
       continue;
     }
 
-    const key = `${info.setCode}:${info.collectorNumber}`;
+    const fixed = repair?.(candidate.setCode) ?? null;
+    const normalizedCode = fixed?.code ?? candidate.setCode;
+    const key = `${normalizedCode}:${info.collectorNumber}`;
     const existing = votes.get(key);
 
     if (existing) {
       existing.count += 1;
+
+      // O representante do consenso é a leitura mais confiável entre as
+      // fundidas: sigla exatamente conhecida vence, depois o score.
+      const exact = fixed?.exact ?? false;
+      if (
+        (!existing.exact && exact) ||
+        (existing.exact === exact && candidate.score > existing.score)
+      ) {
+        existing.info = info;
+        existing.rule = candidate.rule;
+        existing.score = candidate.score;
+        existing.exact = exact;
+      }
     } else {
-      votes.set(key, { info, count: 1, rule: candidate.rule, score: candidate.score });
+      votes.set(key, {
+        info,
+        count: 1,
+        rule: candidate.rule,
+        score: candidate.score,
+        normalizedCode,
+        exact: fixed?.exact ?? false,
+      });
     }
   }
 
@@ -155,7 +182,14 @@ function looseConsensus(
     .filter((vote) => vote.count >= 2)
     .sort((a, b) => b.count - a.count || b.score - a.score)[0];
 
-  return winner ? { info: winner.info, rule: winner.rule } : null;
+  // A leitura aceita leva a sigla normalizada (o voto é sobre a edição real),
+  // mas `rawMatch` continua sendo o que o OCR imprimiu.
+  return winner
+    ? {
+        info: { ...winner.info, setCode: winner.normalizedCode },
+        rule: winner.rule,
+      }
+    : null;
 }
 
 const REJECT_PRIORITY: ShotRejectReason[] = [
@@ -185,7 +219,6 @@ export function collectCandidates(attempts: LadderAttempt[]): Candidate[] {
   return attempts
     .flatMap((attempt) => attempt.parsed.candidates)
     .sort(
-      (a, b) =>
-        ruleWeight[b.rule] - ruleWeight[a.rule] || b.score - a.score,
+      (a, b) => ruleWeight[b.rule] - ruleWeight[a.rule] || b.score - a.score,
     );
 }

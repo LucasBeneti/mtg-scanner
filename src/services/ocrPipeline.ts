@@ -19,13 +19,8 @@ import {
   type LadderAttempt,
   type LadderRejectReason,
 } from './ocrLadder';
+import { setCodeIndex } from './setCodes';
 import { buildShotVariants, type ShotVariantId } from './shotGeometry';
-
-/**
- * Executa a escada de recortes sobre uma foto e devolve o melhor resultado do
- * parser. É a mesma função usada pelo scanner e pelo replay do corpus, para
- * que o experimento offline reproduza exatamente o comportamento de produção.
- */
 
 export interface AttemptRecord {
   variantId: ShotVariantId;
@@ -78,8 +73,6 @@ export async function readCollectorFromPhoto({
   const photo = await loadPhoto(photoUri);
   const decodedSize = photo.size;
 
-  // Os recortes são aplicados na imagem **decodificada**, então o mapeamento
-  // guia → recorte usa as dimensões dela, não as do arquivo original.
   const variants = buildShotVariants(viewport, decodedSize);
 
   const attempts: LadderAttempt[] = [];
@@ -97,8 +90,6 @@ export async function readCollectorFromPhoto({
     rule: OcrRule | null,
     rejectReason: LadderRejectReason | null,
   ): ShotReadResult => {
-    // Só o recorte mostrado no painel e o recorte base (fonte do realce) ficam
-    // em disco; o resto é descartado aqui.
     for (const uri of cropUris) {
       if (uri !== keptUri && uri !== baseCropUri) {
         deleteFileQuietly(uri);
@@ -174,7 +165,6 @@ export async function readCollectorFromPhoto({
       uri: saved.uri,
     });
 
-    // O primeiro recorte é o que o painel de debug mostra.
     if (!keptUri) {
       keptUri = saved.uri;
       keptText = ocr.text.trim();
@@ -182,11 +172,10 @@ export async function readCollectorFromPhoto({
     }
 
     const decision = evaluateAttempts(attempts, {
-      // Tempo de parede do estágio de OCR: inclui recorte/encode, que também
-      // contam para a latência que o usuário sente.
       elapsedMs: Date.now() - ocrStageStartedAt,
       hasMore: records.length < variants.length,
       deadlineMs,
+      repair: setCodeIndex.repair,
     });
 
     if (decision.kind === 'accept') {
