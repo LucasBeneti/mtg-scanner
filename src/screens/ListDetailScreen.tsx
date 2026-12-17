@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useAppT } from '../i18n/useAppT';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,12 +28,12 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { CardListItem } from '../types/list';
 import { getEffectiveUnitPriceSource } from '../utils/listPrice';
+import { listModalReducer } from '../reducers/listModalReducer';
 
 interface ListDetailScreenProps {
   listId: number | null;
 }
 
-/** Separador fixo em nível de módulo: identidade de componente estável. */
 const ITEM_SEPARATOR_STYLE = { height: 10 };
 
 const ItemSeparator = () => <View style={ITEM_SEPARATOR_STYLE} />;
@@ -44,7 +44,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   const t = useAppT();
   const { detail, isLoading, error, reload, patchItemQuantity } =
     useListDetail(listId);
-  const [modal, setModal] = useState<ListModal>(null);
+  const [modal, dispatch] = useReducer(listModalReducer, null);
   const [actionError, setActionError] = useState<string | null>(null);
   const { colors } = useTheme();
   const styles = useStyles();
@@ -57,11 +57,6 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     router.replace('/');
   }, [router]);
 
-  /**
-   * Atualização otimista: o patch local aparece na hora e a escrita no
-   * SQLite roda em paralelo. Em falha, o reload completa reverte o estado
-   * (self-healing) e o erro aparece no header.
-   */
   const handleIncrement = useCallback(
     async (item: CardListItem) => {
       patchItemQuantity(item.id, item.quantity + 1);
@@ -70,9 +65,6 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
       try {
         const nextQuantity = await incrementItemQuantity(item.id);
 
-        // Dois toques no mesmo frame compartilham o item "stale" e ambos
-        // os patches otimistas caem no mesmo valor; o retorno da mutation
-        // reconcilia o estado com o banco (q+1, depois q+2).
         patchItemQuantity(item.id, nextQuantity);
 
         track('list item quantity changed', {
@@ -115,14 +107,12 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
     [patchItemQuantity, reload, t],
   );
 
-  // Callbacks estáveis: a linha repassa o item, então nada aqui depende
-  // de `detail` e o React.memo da ListItemRow funciona de verdade.
   const handleRemoveRequest = useCallback((item: CardListItem) => {
-    setModal({ kind: 'removeItem', item });
+    dispatch({ type: 'remove_item', item });
   }, []);
 
   const handleOpenDetail = useCallback((item: CardListItem) => {
-    setModal({ kind: 'detail', itemId: item.id });
+    dispatch({ type: 'open_detail', itemId: item.id });
 
     track('list item detail opened', {
       list_id: item.listId,
@@ -133,23 +123,23 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
   }, []);
 
   const handleOpenRename = useCallback(() => {
-    setModal({ kind: 'rename' });
+    dispatch({ type: 'open_rename' });
   }, []);
 
   const handleOpenDelete = useCallback(() => {
-    setModal({ kind: 'delete' });
+    dispatch({ type: 'open_delete' });
   }, []);
 
   const closeModal = useCallback(() => {
-    setModal(null);
+    dispatch({ type: 'close_modal' });
   }, []);
 
   const handleEditPriceRequest = useCallback((item: CardListItem) => {
-    setModal({ kind: 'editPrice', item });
+    dispatch({ type: 'edit_price', item });
   }, []);
 
   const handleRequestClearOverride = useCallback((item: CardListItem) => {
-    setModal({ kind: 'clearOverride', item });
+    dispatch({ type: 'clear_override', item });
   }, []);
 
   const handleAddCards = useCallback(() => {
@@ -171,7 +161,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
 
       await renameList(detail.id, name);
       track('list renamed', { list_id: detail.id });
-      setModal(null);
+      dispatch({ type: 'close_modal' });
       await reload();
     },
     [detail, reload],
@@ -201,7 +191,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         finish: item.finish,
         quantity: item.quantity,
       });
-      setModal(null);
+      dispatch({ type: 'close_modal' });
       setActionError(null);
       await reload();
     },
@@ -229,7 +219,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
           previousPrice == null ? null : priceUsdCents - previousPrice,
       });
 
-      setModal(null);
+      dispatch({ type: 'close_modal' });
       setActionError(null);
       await reload();
     },
@@ -245,7 +235,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         finish: item.finish,
       });
 
-      setModal(null);
+      dispatch({ type: 'close_modal' });
       setActionError(null);
       await reload();
     },
@@ -353,9 +343,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
         }
         ListEmptyComponent={
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>
-              {t('lists.emptyItemsTitle')}
-            </Text>
+            <Text style={styles.emptyTitle}>{t('lists.emptyItemsTitle')}</Text>
             <Text style={styles.emptyText}>{t('lists.emptyItemsText')}</Text>
           </View>
         }

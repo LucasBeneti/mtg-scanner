@@ -21,9 +21,6 @@ interface UseListDetailResult {
 export function useListDetail(listId: number | null): UseListDetailResult {
   const t = useAppT();
 
-  // Hidratação síncrona do cache em memória: reabrir uma lista já vista
-  // nesta sessão pinta no primeiro frame; o efeito de foco valida contra
-  // o banco logo em seguida (stale-while-revalidate).
   const initialDetail = listId == null ? null : getCachedListDetail(listId);
   const [detail, setDetail] = useState<ListDetail | null>(initialDetail);
   const [isLoading, setIsLoading] = useState(initialDetail == null);
@@ -58,7 +55,11 @@ export function useListDetail(listId: number | null): UseListDetailResult {
     try {
       const result = await fetchDetail();
 
-      if (!result || !detailRef.current || !listDetailsEqual(detailRef.current, result)) {
+      if (
+        !result ||
+        !detailRef.current ||
+        !listDetailsEqual(detailRef.current, result)
+      ) {
         applyDetail(result);
       }
     } catch (loadError) {
