@@ -55,12 +55,14 @@ const LANGUAGE_CODES = [
 const LANGUAGE_PATTERN = LANGUAGE_CODES.join('|');
 
 /**
- * Linha inteira com apenas "SET • IDIOMA". Exigir a linha completa é o que
- * impede texto de regras de virar candidato: palavras soltas como "EN"
- * (preposição em espanhol/francês) não passam.
+ * Linha inteira com apenas "SET • IDIOMA" (e, na cauda, a letra de raridade
+ * que o OCR às vezes funde na âncora, ex.: "BLB • EN R"). Exigir a linha
+ * completa é o que impede texto de regras de virar candidato: palavras soltas
+ * como "EN" (preposição em espanhol/francês) não passam, e uma cauda com mais
+ * de uma letra ("EN RARITY") também não.
  */
 const ANCHOR_PATTERN = new RegExp(
-  `^([A-Z0-9]{2,5})\\s*(?:[•·.*\\-~»|]\\s*|\\s+)(${LANGUAGE_PATTERN})[\\s•·.*\\-~»|]*$`,
+  `^([A-Z0-9]{2,5})\\s*(?:[•·.*\\-~»|]\\s*|\\s+)(${LANGUAGE_PATTERN})[\\s•·.*\\-~»|]*[CURMSLPT]?[\\s•·.*\\-~»|]*$`,
 );
 
 /** Layout M15–2022: "064/280 R" */

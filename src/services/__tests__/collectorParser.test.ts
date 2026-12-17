@@ -116,6 +116,84 @@ test('rejeita quando só a âncora foi lida', () => {
   assert.equal(result.rejectReason, 'no_number');
 });
 
+test('lê a âncora com a raridade fundida no fim da linha', () => {
+  const result = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • EN R', 220),
+  ]);
+
+  assert.equal(result.info?.setCode, 'blb');
+  assert.equal(result.info?.collectorNumber, '64');
+  assert.equal(result.candidate?.rule, 'strict');
+});
+
+test('lê a âncora com raridade e separador por espaço', () => {
+  const result = parseCollectorShot([
+    line('064/280', 200),
+    line('BLB EN R', 220),
+  ]);
+
+  assert.equal(result.info?.setCode, 'blb');
+  assert.equal(result.info?.collectorNumber, '64');
+  assert.equal(result.candidate?.rule, 'strict');
+});
+
+test('aceita cada letra de raridade na cauda da âncora', () => {
+  for (const rarity of ['C', 'U', 'R', 'M', 'S', 'L', 'P', 'T']) {
+    const result = parseCollectorShot([
+      line('R 0064', 200),
+      line(`BLB • EN ${rarity}`, 220),
+    ]);
+
+    assert.equal(result.candidate?.rule, 'strict', rarity);
+  }
+});
+
+test('letra de raridade fundida no idioma também é âncora estrita', () => {
+  const result = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • ENR', 220),
+  ]);
+
+  assert.equal(result.info?.setCode, 'blb');
+  assert.equal(result.candidate?.rule, 'strict');
+});
+
+test('âncora segue estrita sem a raridade (e com pontuação na cauda)', () => {
+  const plain = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • EN', 220),
+  ]);
+  assert.equal(plain.candidate?.rule, 'strict');
+
+  const dotted = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • EN.', 220),
+  ]);
+  assert.equal(dotted.candidate?.rule, 'strict');
+});
+
+test('não trata cauda longa como raridade (cai para a regra frouxa)', () => {
+  const longTail = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • EN RARITY', 220),
+  ]);
+  assert.equal(longTail.candidate?.rule, 'pair');
+
+  const wordTail = parseCollectorShot([
+    line('R 0064', 200),
+    line('BLB • EN XYZ', 220),
+  ]);
+  assert.equal(wordTail.candidate?.rule, 'pair');
+});
+
+test('âncora com raridade sem número acima é no_number, não no_anchor', () => {
+  const result = parseCollectorShot([line('BLB • EN R', 220)]);
+
+  assert.equal(result.info, null);
+  assert.equal(result.rejectReason, 'no_number');
+});
+
 test('corrige O no lugar de zero', () => {
   const result = parseCollectorShot([
     line('R O064', 200),
