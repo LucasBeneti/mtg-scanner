@@ -23,7 +23,8 @@ Aplicativo mobile (Android-first, preparado para iOS) para identificar cartas de
 - CRUD local de listas: criar, renomear e excluir.
 - Home com as 3 listas mais recentes e tela “Ver todas”.
 - Fluxo de scan em modo lista: escolher acabamento, quantidade, adicionar ou pular.
-- Detalhe com miniatura, preço unitário, total da linha, ajuste de quantidade e remoção.
+- Detalhe com miniatura, total da linha, ajuste de quantidade e remoção.
+- Modal de detalhe do item com imagem ampliada, quantidade, preços, observação e data da última adição.
 - Preço de entrada congelado na última adição e preço atual atualizado manualmente.
 - Preço manual (override) por item, com observação opcional e data da edição; sobrevive ao refresh e pode ser removido para voltar à cotação da API.
 - Refresh em lote com sucesso parcial, lotes de 75 e respeito ao rate limit da Scryfall.
@@ -174,6 +175,11 @@ npm test            # testes de unidade (node --test)
 npx expo-doctor     # diagnostica dependências/config
 ```
 
+## Release (produção)
+
+Passo a passo de build e publicação na Play Store / App Store (EAS, env vars,
+credenciais, versionamento): [`docs/release.md`](./docs/release.md).
+
 ## OCR
 
 O ML Kit não é o gargalo: o pipeline de imagem era. A foto é recortada na
@@ -188,3 +194,13 @@ as hipóteses vão numa única chamada à Scryfall.
 
 Antes de mudar recorte, resolução ou parser, rode `npm test` e o replay do
 corpus: a métrica é "impressão exata na primeira tentativa", não "achou texto".
+
+# TODOs
+
+- [x] ajustar fonte
+  - a combinação de fontes não está muito boa para o que o app quer passar
+  - tem que ser algo mais amigável, mais de jogo e que combine um com outro
+  - tem basicamente 2 fontes, a mais título e a que é usada para o resto
+- [x] criar um dark mode (bem contrastado com o quemos no momento de light mode)
+  - o esquema de cores está legal
+- [ ] gerar novo build do app para fazer um release de verdade (seguir [`docs/release.md`](./docs/release.md))
