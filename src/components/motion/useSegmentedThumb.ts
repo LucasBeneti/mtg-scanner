@@ -22,7 +22,7 @@ export function useSegmentedThumb(activeIndex: number, optionCount: number) {
   const position = useSharedValue(activeIndex);
 
   useEffect(() => {
-    position.value = withSpring(activeIndex, thumbSpring);
+    position.set(withSpring(activeIndex, thumbSpring));
   }, [activeIndex, position]);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
@@ -42,7 +42,7 @@ export function useSegmentedThumb(activeIndex: number, optionCount: number) {
       transform: [
         {
           translateX: interpolate(
-            position.value,
+            position.get(),
             [0, optionCount - 1],
             [0, (slot + OPTION_GAP) * (optionCount - 1)],
           ),

@@ -73,7 +73,7 @@ export const ListItemRow = React.memo(function ListItemRow({
     );
   }, [item.quantity, quantityScale]);
   const quantityAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: quantityScale.value }],
+    transform: [{ scale: quantityScale.get() }],
   }));
 
   return (

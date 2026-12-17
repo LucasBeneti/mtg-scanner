@@ -17,9 +17,7 @@
     },
     "android": {
       "package": "com.mtgscanner.app",
-      "permissions": [
-        "android.permission.CAMERA"
-      ],
+      "permissions": ["android.permission.CAMERA"],
       "adaptiveIcon": {
         "backgroundColor": "#15735B",
         "foregroundImage": "./assets/ms-android-icon-foreground.png",
@@ -31,7 +29,8 @@
       "favicon": "./assets/ms-favicon.png"
     },
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "reactCompiler": true
     },
     "plugins": [
       "expo-sqlite",
@@ -39,9 +38,7 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": [
-              "arm64-v8a"
-            ],
+            "buildArchs": ["arm64-v8a"],
             "enableMinifyInReleaseBuilds": false
           }
         }

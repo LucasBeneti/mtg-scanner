@@ -76,12 +76,12 @@ export function AnimatedModal({
   }, [avoidKeyboard, canClose, isExiting, onClose, progress]);
 
   const backdropStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
+    opacity: progress.get(),
   }));
 
   const contentAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateY: interpolate(progress.value, [0, 1], [36, 0]) }],
+    opacity: progress.get(),
+    transform: [{ translateY: interpolate(progress.get(), [0, 1], [36, 0]) }],
   }));
 
   const content = (
