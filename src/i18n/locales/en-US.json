@@ -161,6 +161,14 @@
     "fetching": "Looking up {{code}}...",
     "viewList": "View list",
     "readFailed": "Couldn't read the code. {{hint}}",
+    "hint": {
+      "no_anchor": "No code found in the frame.",
+      "no_number": "Code seen, but no collector number.",
+      "unsupported_number": "This numbering format isn't supported.",
+      "disagreement": "The readings didn't agree — try again.",
+      "unconfirmed": "Code seen, but not confirmed — try again.",
+      "unknown_set": "That set code doesn't exist."
+    },
     "captureFailed": "Failed to capture the photo. Try again.",
     "bannerHint": "Move the camera closer, avoid glare and keep the card straight.",
     "tryAgain": "Try again",

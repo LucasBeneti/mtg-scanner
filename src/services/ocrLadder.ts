@@ -45,6 +45,10 @@ export interface LadderPolicy {
  *   leitura real se repete.
  * - Siglas que corrigem para a **mesma** edição votam juntas no consenso
  *   (`policy.repair`): `bl8` e `blb` são uma leitura confirmada, não duas.
+ * - Sigla que **não corresponde a nenhuma edição real** não vota: texto de
+ *   regra ("equip 1") se repete entre recortes tanto quanto um rodapé real, e
+ *   não pode fabricar maioria. Uma leitura **exata** de edição real vence
+ *   sozinha quando todo o resto é lixo provável.
  * - Sem consenso e sem degraus restantes, o resultado é `disagreement` — nunca
  *   uma consulta à Scryfall.
  */
@@ -137,6 +141,7 @@ function looseConsensus(
   repair?: (raw: string) => SetCodeRepair | null,
 ): { info: ParsedCollectorInfo; rule: OcrRule } | null {
   const votes = new Map<string, LooseVote>();
+  let invalidCount = 0;
 
   for (const attempt of attempts) {
     const candidate = attempt.parsed.candidate;
@@ -147,6 +152,12 @@ function looseConsensus(
     }
 
     const fixed = repair?.(candidate.setCode) ?? null;
+
+    if (repair && !fixed) {
+      invalidCount += 1;
+      continue;
+    }
+
     const normalizedCode = fixed?.code ?? candidate.setCode;
     const key = `${normalizedCode}:${info.collectorNumber}`;
     const existing = votes.get(key);
@@ -181,6 +192,21 @@ function looseConsensus(
   const winner = [...votes.values()]
     .filter((vote) => vote.count >= 2)
     .sort((a, b) => b.count - a.count || b.score - a.score)[0];
+
+  // Resgate de leitura única: uma sigla **exata** de edição real contra só
+  // lixo provável. O texto repetido entre recortes ("equip 1") não é opinião
+  // concorrente — é ruído que a lista de edições já desmente. Exigir `exact`
+  // mantém leitura corrigida sozinha como "não confirmada" (regra antiga).
+  if (!winner && invalidCount > 0 && votes.size === 1) {
+    const [lone] = votes.values();
+
+    if (lone.exact) {
+      return {
+        info: { ...lone.info, setCode: lone.normalizedCode },
+        rule: lone.rule,
+      };
+    }
+  }
 
   // A leitura aceita leva a sigla normalizada (o voto é sobre a edição real),
   // mas `rawMatch` continua sendo o que o OCR imprimiu.

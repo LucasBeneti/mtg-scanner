@@ -161,6 +161,14 @@
     "fetching": "Buscando {{code}}...",
     "viewList": "Ver lista",
     "readFailed": "Não consegui ler o código. {{hint}}",
+    "hint": {
+      "no_anchor": "Nenhum código na moldura.",
+      "no_number": "Sigla vista, mas sem número do colecionador.",
+      "unsupported_number": "Esse formato de numeração não é suportado.",
+      "disagreement": "As leituras não bateram — tente de novo.",
+      "unconfirmed": "Código visto, mas não confirmado — tente de novo.",
+      "unknown_set": "Essa sigla de edição não existe."
+    },
     "captureFailed": "Falha ao capturar a foto. Tente de novo.",
     "bannerHint": "Aproxime a câmera, evite reflexo e mantenha a carta reta.",
     "tryAgain": "Tentar de novo",

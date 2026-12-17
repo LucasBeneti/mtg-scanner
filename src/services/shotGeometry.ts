@@ -137,12 +137,7 @@ export function viewRectToPhotoRect(
   );
 }
 
-export type ShotVariantId =
-  | 'base'
-  | 'closer'
-  | 'farther'
-  | 'contrast'
-  | 'wide';
+export type ShotVariantId = 'base' | 'closer' | 'farther' | 'contrast' | 'wide';
 
 export interface ShotVariant {
   id: ShotVariantId;
@@ -164,10 +159,7 @@ export interface ShotVariant {
  * amplo é a última rede de segurança para carta pequena, quando nenhuma das
  * escalas acerta o rodapé.
  */
-export function buildShotVariants(
-  viewport: Size,
-  photo: Size,
-): ShotVariant[] {
+export function buildShotVariants(viewport: Size, photo: Size): ShotVariant[] {
   const frame = cardFrameRect(viewport);
   const center = { x: viewport.width / 2, y: viewport.height / 2 };
   const variants: ShotVariant[] = [];
@@ -219,7 +211,11 @@ function isUsableCrop(rect: Rect): boolean {
   return rect.width >= MIN_CROP_WIDTH && rect.height >= MIN_CROP_HEIGHT;
 }
 
-function scaleRectAbout(rect: Rect, origin: { x: number; y: number }, scale: number): Rect {
+function scaleRectAbout(
+  rect: Rect,
+  origin: { x: number; y: number },
+  scale: number,
+): Rect {
   return {
     x: origin.x + (rect.x - origin.x) * scale,
     y: origin.y + (rect.y - origin.y) * scale,
@@ -240,12 +236,17 @@ function expandRect(rect: Rect, padding: number): Rect {
   };
 }
 
-/** Arredonda para pixels inteiros e mantém o retângulo dentro da foto. */
 export function clampRect(rect: Rect, bounds: Size): Rect {
   const x = Math.max(0, Math.min(bounds.width, Math.round(rect.x)));
   const y = Math.max(0, Math.min(bounds.height, Math.round(rect.y)));
-  const right = Math.max(x, Math.min(bounds.width, Math.round(rect.x + rect.width)));
-  const bottom = Math.max(y, Math.min(bounds.height, Math.round(rect.y + rect.height)));
+  const right = Math.max(
+    x,
+    Math.min(bounds.width, Math.round(rect.x + rect.width)),
+  );
+  const bottom = Math.max(
+    y,
+    Math.min(bounds.height, Math.round(rect.y + rect.height)),
+  );
 
   return { x, y, width: right - x, height: bottom - y };
 }

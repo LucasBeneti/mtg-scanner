@@ -468,6 +468,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       parsed: ParsedCollectorInfo,
       source: 'auto' | 'manual',
       ranked: RankedCandidate[] = [],
+      onMiss?: () => void,
     ) => {
       const startedAt = Date.now();
 
@@ -514,6 +515,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         recordLookupSucceeded();
         track('scan lookup succeeded', {
           source,
+          rescued: Boolean(onMiss),
           from_cache: result.fromCache,
           latency_ms: Date.now() - startedAt,
           set_code: card.set,
@@ -537,6 +539,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         recordLookupFailed();
         track('scan lookup failed', {
           source,
+          rescued: Boolean(onMiss),
           error_kind: getLookupErrorKind(err),
           http_status: httpStatus,
           latency_ms: Date.now() - startedAt,
@@ -545,14 +548,14 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           candidate_rank: candidateRank,
         });
 
+        onMiss?.();
+
         if (err instanceof ScryfallError) {
           setScryfallError(describeError(err, t, 'errors.scryfallHttp'));
         } else {
           setScryfallError(t('errors.network'));
         }
 
-        // Deixa o código lido pré-preenchido: corrigir uma letra é muito mais
-        // rápido do que digitar os dois tokens de novo.
         const top = candidates[0];
         setManualPrefill(
           top
@@ -761,24 +764,30 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       // O resultado aceito vai **primeiro**: o consenso entre recortes pode
       // discordar da ordem de score do parser, e a consulta à Scryfall devolve
       // a primeira hipótese que existir.
-      const ranked: RankedCandidate[] =
-        parsed && !failureReason
-          ? rankCandidates(
-              [
+      //
+      // Mesmo com o tiro rejeitado, as hipóteses seguem valendo: cada sigla
+      // já passou pelo consenso (ou vai crua como último recurso) e todas
+      // cabem em uma única consulta. O consenso rejeitou a leitura, não as
+      // hipóteses.
+      const ranked: RankedCandidate[] = rankCandidates(
+        [
+          ...(parsed
+            ? [
                 {
                   setCode: parsed.setCode,
                   collectorNumber: parsed.collectorNumber,
                   rule: readResult.rule,
                 },
-                ...readResult.candidates.map((candidate) => ({
-                  setCode: candidate.setCode,
-                  collectorNumber: normalizeCollectorNumber(candidate.number),
-                  rule: candidate.rule,
-                })),
-              ],
-              (raw) => setCodeIndex.repair(raw),
-            )
-          : [];
+              ]
+            : []),
+          ...readResult.candidates.map((candidate) => ({
+            setCode: candidate.setCode,
+            collectorNumber: normalizeCollectorNumber(candidate.number),
+            rule: candidate.rule,
+          })),
+        ],
+        (raw) => setCodeIndex.repair(raw),
+      );
 
       const accepted = parsed && !failureReason ? parsed : null;
       const totalMs = Date.now() - startedAt;
@@ -821,6 +830,32 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
       if (!accepted) {
         const reason = failureReason ?? 'no_anchor';
+
+        if (ranked.length > 0) {
+          const top = ranked[0];
+
+          setShotError(null);
+
+          void lookupCardInScryfall(
+            {
+              setCode: top.setCode,
+              collectorNumber: top.collectorNumber,
+              rawMatch: `${top.rawSetCode.toUpperCase()} • ${top.collectorNumber}`,
+            },
+            'auto',
+            ranked,
+            () => {
+              setScryfallError(null);
+              setShotError(
+                t('scanner.readFailed', {
+                  hint: t(`scanner.hint.${reason}`),
+                }),
+              );
+            },
+          );
+
+          return;
+        }
 
         setShotError(
           t('scanner.readFailed', { hint: t(`scanner.hint.${reason}`) }),

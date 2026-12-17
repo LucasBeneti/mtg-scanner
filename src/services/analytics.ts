@@ -99,9 +99,11 @@ export interface AnalyticsEvents {
     candidate_rank: number | null;
     candidates_tried: number;
     set_repaired: boolean;
+    rescued: boolean;
   };
   'scan lookup failed': {
     source: LookupSource;
+    rescued: boolean;
     error_kind: 'not_found' | 'rate_limited' | 'network' | 'http_error';
     http_status: number | null;
     latency_ms: number;

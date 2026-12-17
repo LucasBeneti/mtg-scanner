@@ -9,11 +9,11 @@ invariantes precisam ser respeitadas ao mexer nisso.
 reais: o app só acerta se devolver exatamente o `set + collector_number` da
 carta fotografada.
 
-| Resultado              | Conta como | Observação                                     |
-| ---------------------- | ---------- | ---------------------------------------------- |
-| acertou a impressão    | ✅ exato    | é isso que queremos                            |
-| não leu nada           | ❌ vazio    | recuperável: o usuário tenta de novo           |
-| devolveu outra carta   | ❌ **errou** | pior caso: o usuário pode adicionar a carta errada |
+| Resultado            | Conta como   | Observação                                         |
+| -------------------- | ------------ | -------------------------------------------------- |
+| acertou a impressão  | ✅ exato     | é isso que queremos                                |
+| não leu nada         | ❌ vazio     | recuperável: o usuário tenta de novo               |
+| devolveu outra carta | ❌ **errou** | pior caso: o usuário pode adicionar a carta errada |
 
 Metas: **≥ 90 % de exatos** no corpus e **p50 ≤ 2 s** por foto. Guardrail de
 produção: razão entre `manual entry opened` e tentativas de scan.
@@ -39,13 +39,19 @@ foto (UHD 4:3)
 - **Âncora estrita** (`SET • IDIOMA` na linha inteira) aceita na hora.
 - **Leitura frouxa** (sigla e número na mesma linha, ou sigla na linha de
   baixo) só é aceita quando **dois degraus concordam** com o mesmo código.
+- Sigla que **não corresponde a nenhuma edição real** (`repair` falha) não
+  vota: texto de regra do corpo da carta ("equip 1") se repete entre recortes
+  tanto quanto um rodapé real, e não pode fabricar maioria.
+- **Resgate de leitura única:** uma sigla **exata** de edição real vence
+  sozinha quando todo o resto é lixo provável (leitura corrigida, não exata,
+  continua exigindo confirmação).
 - Duas leituras frouxas diferentes → `disagreement`: nenhuma consulta à
   Scryfall é feita.
 - Uma leitura frouxa sem confirmação → `unconfirmed`.
 - Deadline: nenhum degrau novo começa depois de **1,2 s** de estágio de OCR.
 
 A ideia é simples: rodapé inventado pelo OCR varia entre recortes; leitura
-real se repete.
+real se repete — e texto de regra repetido não vira edição.
 
 ### Geometria
 
@@ -83,9 +89,13 @@ naquele aparelho.
 2. `rankCandidates` ordena até 6 hipóteses (leitura exata, sigla corrigida,
    demais leituras).
 3. `fetchFirstExistingCandidate` manda todas em **uma** `POST
-   /cards/collection` e usa a primeira que existir. Uma letra errada deixa de
+/cards/collection` e usa a primeira que existir. Uma letra errada deixa de
    custar uma requisição e de virar "carta não encontrada".
-4. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
+4. Tiro rejeitado (consenso sem vencedor) com hipóteses validadas ainda leva
+   **uma** consulta de resgate com os mesmos candidatos — é o caso de dois
+   recortes lerem texto de regra e um ler o rodapé real. Sem card, o erro do
+   tiro aparece com a dica do motivo.
+5. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
 
 ## Corpus e replay (somente em desenvolvimento)
 

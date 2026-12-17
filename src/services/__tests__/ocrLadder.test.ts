@@ -218,3 +218,50 @@ test('sem repair, siglas com uma letra trocada seguem sendo discordância', () =
 
   assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
 });
+
+function repairHob(raw: string): SetCodeRepair | null {
+  if (raw === 'hob') return { code: 'hob', exact: true };
+  if (raw === 'bl8') return { code: 'blb', exact: false };
+  return null;
+}
+
+test('leitura exata vence recortes que só leram texto de regra', () => {
+  // Traço real (corpus HOB): base e farther caem no texto de regra
+  // ("equip 1"), que se repete entre recortes; closer lê o rodapé real.
+  const garbage = () => attempt('base', looseLines('EQUIP'));
+  const footer = () => attempt('closer', looseLines('HOB'));
+
+  const decision = evaluateAttempts([garbage(), footer(), garbage()], {
+    elapsedMs: 300,
+    hasMore: false,
+    repair: repairHob,
+  });
+
+  assert.equal(decision.kind, 'accept');
+  assert.equal(decision.kind === 'accept' && decision.info.setCode, 'hob');
+  assert.equal(decision.kind === 'accept' && decision.rule, 'pair');
+});
+
+test('só lixo provável rejeita sem fabricar consenso', () => {
+  const garbage = () => attempt('base', looseLines('EQUIP'));
+
+  const decision = evaluateAttempts([garbage(), garbage()], {
+    elapsedMs: 300,
+    hasMore: false,
+    repair: repairHob,
+  });
+
+  assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
+});
+
+test('leitura corrigida sozinha não é resgatada por lixo ao redor', () => {
+  const decision = evaluateAttempts(
+    [
+      attempt('base', looseLines('BL8')),
+      attempt('farther', looseLines('EQUIP')),
+    ],
+    { elapsedMs: 300, hasMore: false, repair: repairHob },
+  );
+
+  assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
+});
