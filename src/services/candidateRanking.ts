@@ -24,6 +24,8 @@ export interface RankedCandidate {
   /** Sigla como o OCR leu, antes de qualquer correção. */
   rawSetCode: string;
   setRepaired: boolean;
+  /** A sigla resolve para uma edição real (exata ou corrigida). */
+  setKnown: boolean;
   rule: RankedRule | null;
   rank: number;
 }
@@ -42,6 +44,7 @@ export function rankCandidates(
     collectorNumber: string,
     rawSetCode: string,
     setRepaired: boolean,
+    setKnown: boolean,
     rule: RankedRule | null,
   ) => {
     if (!setCode || !collectorNumber) {
@@ -60,6 +63,7 @@ export function rankCandidates(
       collectorNumber,
       rawSetCode: rawSetCode.toLowerCase(),
       setRepaired,
+      setKnown,
       rule,
       rank: ranked.length + 1,
     });
@@ -74,6 +78,7 @@ export function rankCandidates(
       candidate.collectorNumber,
       candidate.setCode,
       Boolean(fixed && !fixed.exact),
+      Boolean(fixed),
       candidate.rule,
     );
   }
@@ -90,9 +95,39 @@ export function rankCandidates(
       candidate.collectorNumber,
       candidate.setCode,
       false,
+      false,
       candidate.rule,
     );
   }
 
   return ranked;
+}
+
+/**
+ * Escolhe a hipótese do resgate de tiro rejeitado.
+ *
+ * O resgate só consulta quando as leituras que **são** edições reais apontam
+ * para uma única impressão. Duas hipóteses válidas diferentes são discordância
+ * de verdade: melhor devolver "não consegui" do que arriscar a carta errada.
+ * Sem nenhuma hipótese válida (só leitura crua), também não resgata — lixo
+ * sozinho não vira requisição.
+ */
+export function pickRescueCandidate(
+  ranked: readonly RankedCandidate[],
+): RankedCandidate | null {
+  const known = new Map<string, RankedCandidate>();
+
+  for (const candidate of ranked) {
+    if (!candidate.setKnown) {
+      continue;
+    }
+
+    const key = `${candidate.setCode}:${candidate.collectorNumber}`;
+
+    if (!known.has(key)) {
+      known.set(key, candidate);
+    }
+  }
+
+  return known.size === 1 ? ([...known.values()][0] ?? null) : null;
 }

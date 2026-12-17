@@ -189,7 +189,7 @@
     "debugCrops": "{{count}} recorte(s) · {{ms}}ms",
     "debugPhoto": "foto {{width}}×{{height}} → decod {{decodedWidth}}×{{decodedHeight}}",
     "debugCropRect": "recorte {{width}}×{{height}} @ {{x}},{{y}}",
-    "debugTimings": "foco {{focus}}ms · captura {{capture}}ms · ocr {{ocr}}ms",
+    "debugTimings": "foco {{focus}}ms · captura {{capture}}ms · decode {{decode}}ms · ocr {{ocr}}ms",
     "debugSharpness": " · nitidez {{score}}",
     "debugRecaptured": " · recapturou",
     "corpusLabel": "Corpus ({{count}}) — gabarito da foto:",

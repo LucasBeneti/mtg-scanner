@@ -12,7 +12,12 @@ import {
   type OcrRule,
   type ShotRejectReason,
 } from './collectorParser';
-import { loadPhoto, saveCrop, saveEnhancedCrop } from './imageOps';
+import {
+  loadPhoto,
+  saveCrop,
+  saveEnhancedCrop,
+  type SavedCrop,
+} from './imageOps';
 import {
   evaluateAttempts,
   OCR_DEADLINE_MS,
@@ -20,13 +25,18 @@ import {
   type LadderRejectReason,
 } from './ocrLadder';
 import { setCodeIndex } from './setCodes';
-import { buildShotVariants, type ShotVariantId } from './shotGeometry';
+import {
+  buildShotVariants,
+  type ShotVariant,
+  type ShotVariantId,
+} from './shotGeometry';
 
 export interface AttemptRecord {
   variantId: ShotVariantId;
   cardScale: number;
   enhanced: boolean;
   rect: Rect;
+  prepMs: number;
   durationMs: number;
   width: number;
   height: number;
@@ -50,6 +60,8 @@ export interface ShotReadResult {
   photoHeight: number;
   decodedWidth: number;
   decodedHeight: number;
+  /** Decode da foto para a largura de trabalho (fora do estágio de OCR). */
+  decodeMs: number;
   ocrMs: number;
   totalMs: number;
 }
@@ -70,7 +82,9 @@ export async function readCollectorFromPhoto({
   deadlineMs = OCR_DEADLINE_MS,
 }: ReadCollectorOptions): Promise<ShotReadResult> {
   const startedAt = Date.now();
+  const decodeStartedAt = Date.now();
   const photo = await loadPhoto(photoUri);
+  const decodeMs = Date.now() - decodeStartedAt;
   const decodedSize = photo.size;
 
   const variants = buildShotVariants(viewport, decodedSize);
@@ -84,12 +98,16 @@ export async function readCollectorFromPhoto({
   let baseCropUri = '';
   let keptText = '';
   let keptRect: Rect | null = null;
+  /** Depois de `build`, qualquer preparo tardio apaga o próprio arquivo. */
+  let built = false;
 
   const build = (
     info: ParsedCollectorInfo | null,
     rule: OcrRule | null,
     rejectReason: LadderRejectReason | null,
   ): ShotReadResult => {
+    built = true;
+
     for (const uri of cropUris) {
       if (uri !== keptUri && uri !== baseCropUri) {
         deleteFileQuietly(uri);
@@ -109,26 +127,69 @@ export async function readCollectorFromPhoto({
       photoHeight: photoSize.height,
       decodedWidth: decodedSize.width,
       decodedHeight: decodedSize.height,
+      decodeMs,
       ocrMs,
       totalMs: Date.now() - startedAt,
     };
   };
 
-  for (const variant of variants) {
-    const saved = variant.enhanced
-      ? baseCropUri
-        ? await saveEnhancedCrop(baseCropUri)
-        : null
-      : await saveCrop(photo.image, variant.rect);
+  interface PreparedCrop {
+    saved: SavedCrop;
+    prepMs: number;
+  }
 
-    if (!saved) {
+  const startPrep = (variant: ShotVariant): Promise<PreparedCrop | null> => {
+    const prepStartedAt = Date.now();
+
+    return (async () => {
+      try {
+        const saved = variant.enhanced
+          ? baseCropUri
+            ? await saveEnhancedCrop(baseCropUri)
+            : null
+          : await saveCrop(photo.image, variant.rect);
+
+        if (!saved) {
+          return null;
+        }
+
+        const prepMs = Date.now() - prepStartedAt;
+
+        if (built) {
+          deleteFileQuietly(saved.uri);
+          return null;
+        }
+
+        cropUris.push(saved.uri);
+
+        return { saved, prepMs };
+      } catch (error) {
+        console.warn('[ocr] falha ao preparar recorte', variant.id, error);
+        return null;
+      }
+    })();
+  };
+
+  let pendingPrep: Promise<PreparedCrop | null> | null =
+    variants.length > 0 ? startPrep(variants[0]) : null;
+
+  for (let index = 0; index < variants.length; index += 1) {
+    const variant = variants[index];
+    const prepared = await (pendingPrep ?? startPrep(variant));
+    pendingPrep = null;
+
+    if (!prepared) {
       continue;
     }
 
-    cropUris.push(saved.uri);
+    const { saved, prepMs } = prepared;
 
     if (variant.id === 'base') {
       baseCropUri = saved.uri;
+    }
+
+    if (index + 1 < variants.length) {
+      pendingPrep = startPrep(variants[index + 1]);
     }
 
     const ocrStartedAt = Date.now();
@@ -155,6 +216,7 @@ export async function readCollectorFromPhoto({
       cardScale: variant.cardScale,
       enhanced: variant.enhanced,
       rect: variant.rect,
+      prepMs,
       durationMs,
       width: saved.width,
       height: saved.height,

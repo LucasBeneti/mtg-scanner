@@ -73,8 +73,11 @@ naquele aparelho.
 
 ### Escolha de imagem
 
-- **JPEG 0,92** no recorte. PNG é 5–10× mais lento de encodar e não ajuda o
-  ML Kit.
+- **JPEG 0,70** no recorte. PNG é 5–10× mais lento de encodar e não ajuda o
+  ML Kit; 0,92 era só custo extra de encode.
+- **Recorte do próximo degrau preparado em paralelo** ao ML Kit do atual
+  (`ocrPipeline.ts`): encode/gravação aproveitam a janela de espera do
+  reconhecimento.
 - **`maxWidth: 2600`** no decode: nunca carregamos 12 MP na memória, e o
   rodapé continua com ~26 px de altura de caractere (o mínimo recomendado pelo
   ML Kit é 16 px).
@@ -91,10 +94,12 @@ naquele aparelho.
 3. `fetchFirstExistingCandidate` manda todas em **uma** `POST
 /cards/collection` e usa a primeira que existir. Uma letra errada deixa de
    custar uma requisição e de virar "carta não encontrada".
-4. Tiro rejeitado (consenso sem vencedor) com hipóteses validadas ainda leva
-   **uma** consulta de resgate com os mesmos candidatos — é o caso de dois
-   recortes lerem texto de regra e um ler o rodapé real. Sem card, o erro do
-   tiro aparece com a dica do motivo.
+4. Tiro rejeitado (consenso sem vencedor) ainda leva **uma** consulta de
+   resgate, mas só quando as hipóteses que são edições reais apontam para uma
+   única impressão (`pickRescueCandidate`) — discordância de verdade e lixo
+   sozinho continuam sem consulta. É o caso de dois recortes lerem texto de
+   regra e um ler o rodapé real. Sem card, o erro do tiro aparece com a dica do
+   motivo.
 5. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
 
 ## Corpus e replay (somente em desenvolvimento)

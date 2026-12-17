@@ -1,4 +1,8 @@
-import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
+import {
+  ImageManipulator,
+  SaveFormat,
+  type ImageRef,
+} from 'expo-image-manipulator';
 import { Images } from 'react-native-nitro-image';
 import type { Rect, Size } from '../types/geometry';
 import {
@@ -13,14 +17,15 @@ import {
  * Camada de I/O de imagem: decodifica a foto uma vez, recorta cada variante e,
  * quando pedido, aplica realce de contraste nos pixels crus (nitro-image).
  *
- * - JPEG 0.92 (e não PNG): o PNG gasta 5–10× mais tempo de encode sem ganho
- *   nenhum para o OCR.
+ * - JPEG 0.70 (e não PNG): o PNG gasta 5–10× mais tempo de encode sem ganho
+ *   nenhum para o OCR; 0.92 era só custo extra de encode, o ML Kit não se
+ *   importa com o artefato.
  * - `maxWidth` no decode: nunca carregamos 12 MP na memória; 2600 px mantém os
  *   caracteres do rodapé acima do mínimo do ML Kit.
  */
 
 export const MAX_DECODE_WIDTH = 2600;
-export const CROP_QUALITY = 0.92;
+export const CROP_QUALITY = 0.7;
 
 export interface LoadedPhoto {
   image: ImageRef;
@@ -87,7 +92,7 @@ export async function saveEnhancedCrop(
     pixelFormat: raw.pixelFormat,
   });
 
-  const path = await image.saveToTemporaryFileAsync('jpg', 92);
+  const path = await image.saveToTemporaryFileAsync('jpg', 70);
 
   return {
     uri: toFileUrl(path),

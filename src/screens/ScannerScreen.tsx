@@ -35,6 +35,7 @@ import { track } from '../services/analytics';
 import { durations } from '../theme/motion';
 import { normalizeCollectorNumber } from '../services/collectorParser';
 import {
+  pickRescueCandidate,
   rankCandidates,
   type RankedCandidate,
 } from '../services/candidateRanking';
@@ -82,8 +83,12 @@ import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
 
-/** Tempo máximo esperando o foco assentar antes de capturar mesmo assim */
-const FOCUS_TIMEOUT_MS = 2_500;
+/**
+ * Tempo máximo esperando o foco assentar antes de capturar mesmo assim.
+ * 2,5 s era custo fixo em todo scan; com 700 ms a recaptura automática por
+ * nitidez (`measureBlurFromFile`) cobre o caso de a foto sair tremida.
+ */
+const FOCUS_TIMEOUT_MS = 700;
 
 function getLookupErrorKind(
   error: unknown,
@@ -126,6 +131,7 @@ interface ShotDebugSnapshot {
   cropRect: Rect | null;
   focusMs: number;
   captureMs: number;
+  decodeMs: number;
   ocrMs: number;
   totalMs: number;
   attempts: AttemptRecord[];
@@ -818,6 +824,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         cropRect: readResult.cropRect,
         focusMs,
         captureMs,
+        decodeMs: readResult.decodeMs,
         ocrMs: readResult.ocrMs,
         totalMs,
         attempts: readResult.attempts,
@@ -831,8 +838,16 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       if (!accepted) {
         const reason = failureReason ?? 'no_anchor';
 
-        if (ranked.length > 0) {
-          const top = ranked[0];
+        // Última rede: o consenso rejeitou a leitura, mas pode existir uma
+        // hipótese real entre os candidatos (ex.: recortes que leram texto de
+        // regra e um que leu o rodapé). Só resgata quando as hipóteses que são
+        // edições reais apontam para uma única impressão — discordância de
+        // verdade continua sendo "não consegui". Uma consulta só; sem card, o
+        // erro do tiro aparece com a dica do motivo.
+        const rescue = pickRescueCandidate(ranked);
+
+        if (rescue) {
+          const top = rescue;
 
           setShotError(null);
 
@@ -1305,7 +1320,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               {debugSnapshot?.attempts.length ? (
                 debugSnapshot.attempts.map((attempt) => (
                   <Text key={attempt.variantId} style={styles.debugAttemptText}>
-                    {`${attempt.variantId} · ${attempt.width}×${attempt.height} · ${attempt.durationMs}ms · ${
+                    {`${attempt.variantId} · ${attempt.width}×${attempt.height} · prep ${attempt.prepMs}ms · ocr ${attempt.durationMs}ms · ${
                       attempt.parsed
                         ? `${attempt.parsed.setCode} ${attempt.parsed.collectorNumber}`
                         : (attempt.rejectReason ?? '—')
@@ -1344,6 +1359,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                 ? t('scanner.debugTimings', {
                     focus: debugSnapshot.focusMs,
                     capture: debugSnapshot.captureMs,
+                    decode: debugSnapshot.decodeMs,
                     ocr: debugSnapshot.ocrMs,
                   }) +
                   (debugSnapshot.blurScore !== null

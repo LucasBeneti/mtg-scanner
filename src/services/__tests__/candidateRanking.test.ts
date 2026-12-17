@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rankCandidates } from '../candidateRanking.ts';
+import { pickRescueCandidate, rankCandidates } from '../candidateRanking.ts';
 import { createSetCodeIndex } from '../setCodeRepair.ts';
 
 const index = createSetCodeIndex(['blb', 'mkm', 'dmu', 'sir']);
@@ -71,4 +71,58 @@ test('candidato sem número não entra', () => {
   );
 
   assert.equal(ranked.length, 0);
+});
+
+test('resgate aceita uma única impressão real mesmo com lixo cru na lista', () => {
+  const ranked = rankCandidates(
+    [
+      { setCode: 'zzz', collectorNumber: '1', rule: 'same_line' },
+      { setCode: 'blb', collectorNumber: '64', rule: 'pair' },
+    ],
+    repair,
+  );
+
+  assert.equal(ranked[0].setKnown, false);
+  const rescue = pickRescueCandidate(ranked);
+  assert.equal(rescue?.setCode, 'blb');
+  assert.equal(rescue?.collectorNumber, '64');
+});
+
+test('resgate recusa duas hipóteses reais diferentes', () => {
+  const ranked = rankCandidates(
+    [
+      { setCode: 'blb', collectorNumber: '64', rule: 'same_line' },
+      { setCode: 'mkm', collectorNumber: '64', rule: 'same_line' },
+    ],
+    repair,
+  );
+
+  assert.equal(pickRescueCandidate(ranked), null);
+});
+
+test('resgate recusa quando só há leituras cruas sem edição real', () => {
+  const ranked = rankCandidates(
+    [
+      { setCode: 'zzz', collectorNumber: '1', rule: 'same_line' },
+      { setCode: 'equip', collectorNumber: '1', rule: 'same_line' },
+    ],
+    repair,
+  );
+
+  assert.equal(pickRescueCandidate(ranked), null);
+});
+
+test('resgate aceita leituras que corrigem para a mesma impressão', () => {
+  const ranked = rankCandidates(
+    [
+      { setCode: 'BL8', collectorNumber: '64', rule: 'same_line' },
+      { setCode: 'blb', collectorNumber: '64', rule: 'pair' },
+      { setCode: 'zzz', collectorNumber: '1', rule: 'same_line' },
+    ],
+    repair,
+  );
+
+  const rescue = pickRescueCandidate(ranked);
+  assert.equal(rescue?.setCode, 'blb');
+  assert.equal(rescue?.collectorNumber, '64');
 });
