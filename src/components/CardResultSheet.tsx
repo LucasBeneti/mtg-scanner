@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppT } from '../i18n/useAppT';
 import {
   Animated,
+  Dimensions,
   Image,
   PanResponder,
   Pressable,
@@ -9,7 +10,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -101,7 +101,6 @@ export function CardResultSheet({
   onSkipCard,
 }: CardResultSheetProps) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
   const { format } = useMoney();
   const t = useAppT();
   const styles = useStyles();
@@ -116,7 +115,9 @@ export function CardResultSheet({
   }>({ cardId: null, failed: false });
   const [sheetHeight, setSheetHeight] = useState(0);
 
-  const [translateY] = useState(() => new Animated.Value(windowHeight));
+  const [translateY] = useState(
+    () => new Animated.Value(Dimensions.get('window').height),
+  );
   const sheetHeightRef = useRef(0);
   const startYRef = useRef(0);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
@@ -146,8 +147,12 @@ export function CardResultSheet({
     [translateY],
   );
 
-  const sheetPanResponder = useRef(
-    PanResponder.create({
+  const sheetPanResponderRef = useRef<ReturnType<
+    typeof PanResponder.create
+  > | null>(null);
+
+  if (sheetPanResponderRef.current == null) {
+    sheetPanResponderRef.current = PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gesture) =>
         gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
@@ -175,11 +180,17 @@ export function CardResultSheet({
       onPanResponderTerminate: () => {
         animateTo(expandedRef.current ? 0 : sheetHeightRef.current);
       },
-    }),
-  ).current;
+    });
+  }
 
-  const peekPanResponder = useRef(
-    PanResponder.create({
+  const sheetPanResponder = sheetPanResponderRef.current;
+
+  const peekPanResponderRef = useRef<ReturnType<
+    typeof PanResponder.create
+  > | null>(null);
+
+  if (peekPanResponderRef.current == null) {
+    peekPanResponderRef.current = PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gesture) =>
         gesture.dy < -6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
@@ -207,8 +218,10 @@ export function CardResultSheet({
       onPanResponderTerminate: () => {
         animateTo(expandedRef.current ? 0 : sheetHeightRef.current);
       },
-    }),
-  ).current;
+    });
+  }
+
+  const peekPanResponder = peekPanResponderRef.current;
 
   useEffect(() => {
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
