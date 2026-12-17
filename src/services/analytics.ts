@@ -100,10 +100,12 @@ export interface AnalyticsEvents {
     candidates_tried: number;
     set_repaired: boolean;
     rescued: boolean;
+    title_fallback: boolean;
   };
   'scan lookup failed': {
     source: LookupSource;
     rescued: boolean;
+    title_fallback: boolean;
     error_kind: 'not_found' | 'rate_limited' | 'network' | 'http_error';
     http_status: number | null;
     latency_ms: number;

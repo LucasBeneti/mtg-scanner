@@ -23,6 +23,9 @@ produção: razão entre `manual entry opened` e tentativas de scan.
 ```
 foto (UHD 4:3)
   └─ decode único com maxWidth 2600        imageOps.loadPhoto
+      ├─ recorte do título                 shotGeometry.titleBandRect
+      │   └─ ML Kit Text Recognition (Latin) → cardTitle.extractTitleText
+      │       (roda em paralelo à escada do rodapé)
       └─ escada de recortes                shotGeometry.buildShotVariants
           ├─ base       (carta no guia, sem realce)
           ├─ closer     (carta 15 % maior)
@@ -84,6 +87,84 @@ naquele aparelho.
 - **Sem binarização.** O realce é cinza + estiramento de percentis + unsharp
   (`src/services/ocrPreprocess.ts`), o que preserva o antialiasing dos glifos.
 
+### Título e confirmação por nome
+
+O título é o maior texto da carta (~3–4× o rodapé) e o ML Kit o lê com muito
+mais confiança. Ele entra como confirmação/veto das hipóteses do rodapé, nunca
+como leitura principal do número:
+
+- **Recorte:** `titleBandRect` é a união da faixa do título nas escalas
+  ±15 % — um único recorte cobre carta no guia, maior ou menor.
+- **Extração:** `cardTitle.extractTitleText` escolhe a linha de maior glifo
+  (altura × letras) — custo de mana e ruído ficam de fora.
+- **Casamento:** `cardNameMatchesTitle` normaliza caixa/acento/pontuação e
+  compara por distância de edição (≥ 0,6); DFCs testam cada rosto.
+- **Catálogo local:** `src/data/cardNames.ts` (~35,6 mil nomes, ~0,7 MB,
+  gerado por `scripts/generate-card-names.mjs`) + índice por tokens
+  (`cardTitle.createNameMatcher`) resolvem o nome canônico sem rede.
+- **Cache:** um acerto em cache só responde se o nome bater com o título (ou
+  se for o primeiro candidato sem título) — cache de leitura errada antiga
+  não passa na frente de um candidato melhor não cacheado.
+- **Seleção:** entre as cartas que existem, vence a primeira cujo `name` bate
+  com o título; se nenhuma bater, o resultado é marcado `titleMismatch`.
+- **Resgate por nome:** com `titleMismatch` (ou sem card), o nome canônico do
+  catálogo vai para `GET /cards/named?exact=<nome>&set=<sigla>` — resolve
+  `HOB 14` lido no lugar de `HOB 114` quando o título é
+  "Thorin, Mountain-king".
+
+### Tratamentos especiais e casos de borda do título
+
+O recorte do título assume que o nome está na faixa superior da carta
+(`TITLE_BOX`: 5 %–83 % da largura, 3,5 %–13 % da altura, união de ±15 % de
+escala). O título é só **confirmação/veto**: quando a leitura do topo falha,
+o fluxo cai no comportamento antigo (rodapé manda). Comportamento por caso:
+
+- **Borderless / showcase / extended-art** (só HOB tem 92 impressões
+  especiais): o nome continua na faixa do topo, mas com tipografia/arte
+  diferentes e OCR mais ruidoso. O `createNameMatcher` (tokens + distância de
+  edição) corrige erros comuns; se ainda não casar, o hit do rodapé prevalece.
+  Risco residual: um título-lixo que coincida com o nome de outra carta do
+  catálogo (≥ 0,75) pode disparar o resgate por nome errado.
+- **DFC / cartas divididas** (`Frente // Verso`): a faixa lê o título da
+  frente; `cardNameMatchesTitle` quebra `card.name` em `//` e testa cada rosto.
+  Verso de DFC (180°) não é lido — limitação geral da pipeline.
+- **Textless / full-art sem nome:** `titleText = null` → fluxo só de rodapé.
+  Se a arte tiver letras grandes dentro da faixa, viram título-lixo: o
+  catálogo não casa, o resgate por nome não roda e o hit do rodapé prevalece.
+- **Cartas giradas / landscape** (Aftermath, batalhas, verso invertido): nem a
+  faixa do título nem o recorte do rodapé cobrem — limitação anterior à
+  confirmação por nome.
+- **Cartas não-inglesas:** o `name` da Scryfall é em inglês e a carta impressa
+  traz o `printed_name` localizado; a similaridade falha e o fluxo cai no
+  rodapé. A confirmação por título só funciona em inglês por ora.
+- **Variantes com o mesmo nome na mesma edição** (normal × borderless): o
+  título não distingue; quem distingue é o `collector_number`.
+- **Efeito colateral em cache:** com título presente, um acerto em cache cujo
+  `name` não bate com o título é ignorado e o scan faz um POST extra antes de
+  cair no hit — correto, mas mais lento em tiros com título ruim.
+
+Possíveis correções (não implementadas, anotadas para quando doer):
+
+1. **Segunda chance de faixa do título:** se a faixa atual não devolver nada,
+   tentar uma faixa mais alta (topo ~30 %) só no caminho de falha — pega
+   tratamentos com o nome mais baixo/na arte, sem custo no caminho comum.
+2. **Nomes localizados:** comparar também com `printed_name` (e
+   `card_faces[].printed_name`) — exige buscar a impressão no idioma lido
+   (`/cards/:set/:number/:lang`) ou empacotar um catálogo localizado.
+3. **Endurecer o resgate por nome:** exigir similaridade maior com o catálogo
+   e/ou comprimento mínimo do título, e opcionalmente validar o
+   `collector_number` devolvido contra os dígitos lidos — reduz o risco de
+   título-lixo virar outra carta.
+4. **Orientação:** detectar/rodar recortes em 90°/180° quando o OCR não
+   devolver nada (ou usar a orientação reportada pelo ML Kit) — cobre giradas,
+   landscape e verso de DFC.
+5. **Consciência de tratamento via metadados Scryfall:** `full_art`,
+   `border_color`, `frame`, `frame_effects` e `promo_types` só chegam depois
+   do lookup; podem informar regras para pular veto/resgate em tratamentos
+   estilizados ou alimentar o cache.
+6. **Realce no título:** para foil/glossy, tentar o recorte do título com o
+   mesmo realce do `saveEnhancedCrop` como segunda tentativa.
+
 ### Correção da sigla e consulta
 
 1. `setCodeIndex.repair` valida a sigla contra as ~1.070 edições reais
@@ -92,15 +173,19 @@ naquele aparelho.
 2. `rankCandidates` ordena até 6 hipóteses (leitura exata, sigla corrigida,
    demais leituras).
 3. `fetchFirstExistingCandidate` manda todas em **uma** `POST
-/cards/collection` e usa a primeira que existir. Uma letra errada deixa de
-   custar uma requisição e de virar "carta não encontrada".
+   /cards/collection` e escolhe a primeira que existir **cujo nome bata com o
+   título lido**. Uma letra errada deixa de custar uma requisição e de virar
+   "carta não encontrada".
 4. Tiro rejeitado (consenso sem vencedor) ainda leva **uma** consulta de
    resgate, mas só quando as hipóteses que são edições reais apontam para uma
    única impressão (`pickRescueCandidate`) — discordância de verdade e lixo
    sozinho continuam sem consulta. É o caso de dois recortes lerem texto de
    regra e um ler o rodapé real. Sem card, o erro do tiro aparece com a dica do
    motivo.
-5. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
+5. Título desmente todas as hipóteses (ou nada existiu): resgate por nome no
+   `/cards/named?exact&set` (item acima). Falhou também, vale o primeiro
+   candidato existente (comportamento antigo).
+6. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
 
 ## Corpus e replay (somente em desenvolvimento)
 
@@ -116,13 +201,15 @@ recortes, formatos e realces são deriváveis da mesma foto.
 
 As fotos ficam em `ocr-corpus/` no sandbox do app e **não** vão para o repo.
 
-## Regenerar a lista de edições
+## Regenerar as listas da Scryfall
 
 ```bash
 node scripts/generate-set-codes.mjs
+node scripts/generate-card-names.mjs
 ```
 
-Rode a cada release (a lista vem de `GET https://api.scryfall.com/sets`).
+Rode a cada release (edições vêm de `GET https://api.scryfall.com/sets`; nomes
+de `GET https://api.scryfall.com/catalog/card-names`).
 
 ## Limitações conhecidas
 
@@ -130,5 +217,10 @@ Rode a cada release (a lista vem de `GET https://api.scryfall.com/sets`).
 - Foil e cartas muito glossy ainda dependem do realce e do recorte amplo.
 - A escada cobre carta entre 0,85× e 1,15× do guia; **carta pequena** só é
   coberta pelo recorte `wide`, o último degrau.
+- Cartas giradas/landscape e versos de DFC (180°) não são cobertos por nenhum
+  recorte.
+- Confirmação/veto por título só funciona em cartas em inglês e assume o nome
+  na faixa superior; tratamentos especiais e possíveis correções estão em
+  [Tratamentos especiais e casos de borda do título](#tratamentos-especiais-e-casos-de-borda-do-título).
 - iOS usa o mesmo ML Kit; uma troca por Apple Vision (melhor em texto pequeno,
   com correção de idioma desligada) é candidata se o corpus mostrar necessidade.

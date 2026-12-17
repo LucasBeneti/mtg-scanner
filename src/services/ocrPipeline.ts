@@ -25,8 +25,11 @@ import {
   type LadderRejectReason,
 } from './ocrLadder';
 import { setCodeIndex } from './setCodes';
+import { extractTitleText } from './cardTitle';
 import {
   buildShotVariants,
+  titleBandRect,
+  viewRectToPhotoRect,
   type ShotVariant,
   type ShotVariantId,
 } from './shotGeometry';
@@ -56,6 +59,8 @@ export interface ShotReadResult {
   cropRect: Rect | null;
   rawText: string;
   croppedUri: string;
+  /** Melhor leitura do título da carta (nome), ou null se falhou. */
+  titleText: string | null;
   photoWidth: number;
   photoHeight: number;
   decodedWidth: number;
@@ -89,6 +94,41 @@ export async function readCollectorFromPhoto({
 
   const variants = buildShotVariants(viewport, decodedSize);
 
+  // O título é o maior texto da carta: um recorte único cobre ±15 % de escala
+  // e roda em paralelo à escada do rodapé. Falha aqui nunca derruba o tiro.
+  const titleRect = viewRectToPhotoRect(
+    titleBandRect(viewport),
+    viewport,
+    decodedSize,
+  );
+  let titleCropUri = '';
+
+  try {
+    titleCropUri = (await saveCrop(photo.image, titleRect)).uri;
+  } catch (error) {
+    console.warn('[ocr] falha ao preparar recorte do título', error);
+  }
+
+  const titleTask: Promise<string | null> = (async () => {
+    if (!titleCropUri) {
+      return null;
+    }
+
+    try {
+      const ocr = await TextRecognition.recognize(
+        titleCropUri,
+        TextRecognitionScript.LATIN,
+      );
+
+      return extractTitleText(toOcrLines(ocr.blocks));
+    } catch (error) {
+      console.warn('[ocr] falha ao ler o título', error);
+      return null;
+    } finally {
+      deleteFileQuietly(titleCropUri);
+    }
+  })();
+
   const attempts: LadderAttempt[] = [];
   const records: AttemptRecord[] = [];
   const cropUris: string[] = [];
@@ -101,12 +141,13 @@ export async function readCollectorFromPhoto({
   /** Depois de `build`, qualquer preparo tardio apaga o próprio arquivo. */
   let built = false;
 
-  const build = (
+  const build = async (
     info: ParsedCollectorInfo | null,
     rule: OcrRule | null,
     rejectReason: LadderRejectReason | null,
-  ): ShotReadResult => {
+  ): Promise<ShotReadResult> => {
     built = true;
+    const titleText = await titleTask;
 
     for (const uri of cropUris) {
       if (uri !== keptUri && uri !== baseCropUri) {
@@ -123,6 +164,7 @@ export async function readCollectorFromPhoto({
       cropRect: keptRect,
       rawText: keptText,
       croppedUri: keptUri,
+      titleText,
       photoWidth: photoSize.width,
       photoHeight: photoSize.height,
       decodedWidth: decodedSize.width,

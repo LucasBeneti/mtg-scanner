@@ -71,24 +71,46 @@ import {
   touchListAccess,
 } from '../services/listsRepository';
 import {
+  fetchCardByNameInSet,
   fetchCardBySetAndNumber,
   fetchFirstExistingCandidate,
+  type CandidateLookupResult,
   type CardCandidateRef,
   type FetchCardResult,
   ScryfallError,
 } from '../services/scryfall';
+import { getCardNameMatcher } from '../services/cardNameCatalog';
+import { CATALOG_MATCH_THRESHOLD } from '../services/cardTitle';
 import type { Rect } from '../types/geometry';
 import type { ParsedCollectorInfo } from '../types/card';
 import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
 
-/**
- * Tempo máximo esperando o foco assentar antes de capturar mesmo assim.
- * 2,5 s era custo fixo em todo scan; com 700 ms a recaptura automática por
- * nitidez (`measureBlurFromFile`) cobre o caso de a foto sair tremida.
- */
 const FOCUS_TIMEOUT_MS = 700;
+
+async function lookupCardByTitle(
+  titleText: string,
+  setCode: string,
+): Promise<FetchCardResult | null> {
+  const normalizedSet = setCode.trim().toLowerCase();
+
+  if (!setCodeIndex.isKnown(normalizedSet)) {
+    return null;
+  }
+
+  const match = getCardNameMatcher().find(titleText);
+
+  if (!match || match.similarity < CATALOG_MATCH_THRESHOLD) {
+    return null;
+  }
+
+  try {
+    return await fetchCardByNameInSet(match.name, normalizedSet);
+  } catch {
+    return null;
+  }
+}
 
 function getLookupErrorKind(
   error: unknown,
@@ -124,6 +146,8 @@ interface ShotDebugSnapshot {
   photoUri: string;
   croppedUri: string;
   rawText: string;
+  /** Melhor leitura do título da carta, ou null se o OCR do topo falhou. */
+  titleText: string | null;
   photoWidth: number;
   photoHeight: number;
   decodedWidth: number;
@@ -475,6 +499,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       source: 'auto' | 'manual',
       ranked: RankedCandidate[] = [],
       onMiss?: () => void,
+      titleText: string | null = null,
     ) => {
       const startedAt = Date.now();
 
@@ -495,26 +520,59 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               },
             ];
 
+      const title = titleText?.trim() || null;
       let candidateRank: number | null = null;
+      let titleFallback = false;
 
       try {
         // No fluxo automático todas as hipóteses vão em uma única requisição:
         // uma letra errada no rodapé deixa de virar "carta não encontrada".
         const hit =
           source === 'auto'
-            ? await fetchFirstExistingCandidate(candidates)
+            ? await fetchFirstExistingCandidate(candidates, {
+                titleText: title,
+              })
             : null;
 
-        const result =
-          hit ??
-          (await fetchCardBySetAndNumber(
+        let resolved: FetchCardResult | null = null;
+        let usedHit: CandidateLookupResult | null = null;
+
+        if (hit && !hit.titleMismatch) {
+          resolved = hit;
+          usedHit = hit;
+        }
+
+        if (!resolved && source === 'auto' && title) {
+          // O título desmente as hipóteses do rodapé (ou nada existiu):
+          // busca pelo nome canônico dentro da edição lida antes de aceitar o
+          // número errado (ex.: "HOB 14" x "Thorin, Mountain-king").
+          const named = await lookupCardByTitle(
+            title,
+            hit?.card.set ?? parsed.setCode,
+          );
+
+          if (named) {
+            resolved = named;
+            titleFallback = true;
+          }
+        }
+
+        if (!resolved && hit) {
+          resolved = hit;
+          usedHit = hit;
+        }
+
+        if (!resolved) {
+          resolved = await fetchCardBySetAndNumber(
             parsed.setCode,
             parsed.collectorNumber,
-          ));
-        const card = result.card;
-        candidateRank = hit ? hit.candidateIndex + 1 : null;
+          );
+        }
 
-        setLastReadResult(result);
+        const card = resolved.card;
+        candidateRank = usedHit ? usedHit.candidateIndex + 1 : null;
+
+        setLastReadResult(resolved);
         setSheetExpanded(true);
         setManualPrefill(null);
 
@@ -522,7 +580,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         track('scan lookup succeeded', {
           source,
           rescued: Boolean(onMiss),
-          from_cache: result.fromCache,
+          title_fallback: titleFallback,
+          from_cache: resolved.fromCache,
           latency_ms: Date.now() - startedAt,
           set_code: card.set,
           collector_number: card.collector_number,
@@ -532,11 +591,13 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           finish_count: getAvailableFinishes(card).length,
           candidate_rank: candidateRank,
           candidates_tried: candidates.length,
-          set_repaired: hit ? hit.candidate.setCode !== parsed.setCode : false,
+          set_repaired: usedHit
+            ? usedHit.candidate.setCode !== parsed.setCode
+            : false,
         });
         track('card sheet expanded', {
           source,
-          from_cache: result.fromCache,
+          from_cache: resolved.fromCache,
         });
       } catch (err) {
         const httpStatus =
@@ -546,6 +607,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         track('scan lookup failed', {
           source,
           rescued: Boolean(onMiss),
+          title_fallback: titleFallback,
           error_kind: getLookupErrorKind(err),
           http_status: httpStatus,
           latency_ms: Date.now() - startedAt,
@@ -817,6 +879,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         photoUri: keepPhoto ? currentPhoto.uri : '',
         croppedUri: readResult.croppedUri,
         rawText: readResult.rawText,
+        titleText: readResult.titleText,
         photoWidth: readResult.photoWidth,
         photoHeight: readResult.photoHeight,
         decodedWidth: readResult.decodedWidth,
@@ -867,6 +930,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                 }),
               );
             },
+            readResult.titleText,
           );
 
           return;
@@ -896,7 +960,13 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         },
         torchOn,
       );
-      void lookupCardInScryfall(accepted, 'auto', ranked);
+      void lookupCardInScryfall(
+        accepted,
+        'auto',
+        ranked,
+        undefined,
+        readResult.titleText,
+      );
     } catch (err) {
       const totalMs = Date.now() - startedAt;
 
@@ -1293,6 +1363,13 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
                   : debugSnapshot?.rawText
                     ? debugSnapshot.rawText.replace(/\s+/g, ' ')
                     : t('scanner.noTextDetected')}
+              </Text>
+
+              <Text style={[styles.ocrLabel, styles.parsedLabel]}>
+                {t('scanner.titleLabel')}
+              </Text>
+              <Text style={styles.ocrRawText} numberOfLines={1}>
+                {debugSnapshot?.titleText ?? '—'}
               </Text>
 
               <Text style={[styles.ocrLabel, styles.parsedLabel]}>

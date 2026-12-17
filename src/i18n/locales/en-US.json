@@ -185,6 +185,7 @@
     "rawOcr": "Raw OCR:",
     "errorColon": "Error: {{message}}",
     "parser": "Parser:",
+    "titleLabel": "Title:",
     "crops": "Crops:",
     "debugCrops": "{{count}} crop(s) · {{ms}}ms",
     "debugPhoto": "photo {{width}}×{{height}} → decoded {{decodedWidth}}×{{decodedHeight}}",

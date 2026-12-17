@@ -24,6 +24,13 @@ const COLLECTOR_BOX = {
   heightFraction: 0.13,
 } as const;
 
+const TITLE_BOX = {
+  leftFraction: 0.05,
+  topFraction: 0.035,
+  widthFraction: 0.78,
+  heightFraction: 0.095,
+} as const;
+
 /**
  * O preview da câmera preenche a tela (`resizeMode='cover'`) com um stream
  * 4:3 — a mesma proporção da foto. É essa premissa que permite mapear o guia
@@ -82,6 +89,39 @@ export function collectorBoxRect(frame: Rect): Rect {
     width,
     height,
   };
+}
+
+/** Faixa do título (nome + custo de mana) em coordenadas da view. */
+export function titleBoxRect(frame: Rect): Rect {
+  return {
+    x: Math.round(frame.x + frame.width * TITLE_BOX.leftFraction),
+    y: Math.round(frame.y + frame.height * TITLE_BOX.topFraction),
+    width: Math.round(frame.width * TITLE_BOX.widthFraction),
+    height: Math.round(frame.height * TITLE_BOX.heightFraction),
+  };
+}
+
+/**
+ * Recorte único do título: união da faixa do título nas mesmas escalas da
+ * escada do rodapé (±15 %) — um OCR só cobre carta no guia, maior ou menor.
+ */
+export function titleBandRect(container: Size): Rect {
+  const frame = cardFrameRect(container);
+  const center = { x: container.width / 2, y: container.height / 2 };
+  const boxes = CARD_SCALES.map((scale) =>
+    scaleRectAbout(titleBoxRect(frame), center, scale),
+  );
+
+  const left = Math.min(...boxes.map((box) => box.x));
+  const top = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+  const band = expandRect(
+    { x: left, y: top, width: right - left, height: bottom - top },
+    0.04,
+  );
+
+  return clampRect(band, container);
 }
 
 export interface CoverMapping {

@@ -190,7 +190,8 @@ as hipóteses vão numa única chamada à Scryfall.
 
 - Documentação do pipeline, métrica e limitações: [`docs/ocr-pipeline.md`](docs/ocr-pipeline.md)
 - Corpus de fotos + replay (só em dev): painel **Debug OCR** → **Salvar** / **Replay**
-- Regenerar a lista de edições: `node scripts/generate-set-codes.mjs`
+- Regenerar as listas da Scryfall: `node scripts/generate-set-codes.mjs` e
+  `node scripts/generate-card-names.mjs`
 
 Antes de mudar recorte, resolução ou parser, rode `npm test` e o replay do
 corpus: a métrica é "impressão exata na primeira tentativa", não "achou texto".

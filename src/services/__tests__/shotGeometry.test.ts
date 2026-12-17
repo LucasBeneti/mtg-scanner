@@ -5,22 +5,34 @@ import {
   cardFrameRect,
   collectorBoxRect,
   coverMapping,
+  titleBandRect,
+  titleBoxRect,
   viewRectToPhotoRect,
   type ShotVariantId,
 } from '../shotGeometry.ts';
 import type { Rect, Size } from '../../types/geometry.ts';
 
-/**
- * O que o teste protege: o recorte de OCR tem que cobrir a **mesma** região
- * que a caixa amarela do guia, e as variantes de escala têm que cobrir a
- * janela de uma carta um pouco maior/menor que a moldura.
- */
-
 const DEVICES: { name: string; viewport: Size; photo: Size }[] = [
-  { name: 'iPhone 14', viewport: { width: 390, height: 844 }, photo: { width: 3024, height: 4032 } },
-  { name: 'Pixel 7', viewport: { width: 412, height: 915 }, photo: { width: 3000, height: 4000 } },
-  { name: 'Android pequeno', viewport: { width: 360, height: 800 }, photo: { width: 3000, height: 4000 } },
-  { name: 'tablet 4:3', viewport: { width: 768, height: 1024 }, photo: { width: 3024, height: 4032 } },
+  {
+    name: 'iPhone 14',
+    viewport: { width: 390, height: 844 },
+    photo: { width: 3024, height: 4032 },
+  },
+  {
+    name: 'Pixel 7',
+    viewport: { width: 412, height: 915 },
+    photo: { width: 3000, height: 4000 },
+  },
+  {
+    name: 'Android pequeno',
+    viewport: { width: 360, height: 800 },
+    photo: { width: 3000, height: 4000 },
+  },
+  {
+    name: 'tablet 4:3',
+    viewport: { width: 768, height: 1024 },
+    photo: { width: 3024, height: 4032 },
+  },
 ];
 
 /** Janela do rodapé de uma carta cuja moldura é `cardScale` × a do guia. */
@@ -28,6 +40,20 @@ function windowForCardScale(viewport: Size, cardScale: number): Rect {
   const frame = cardFrameRect(viewport);
   const center = { x: viewport.width / 2, y: viewport.height / 2 };
   const box = collectorBoxRect(frame);
+
+  return {
+    x: center.x + (box.x - center.x) * cardScale,
+    y: center.y + (box.y - center.y) * cardScale,
+    width: box.width * cardScale,
+    height: box.height * cardScale,
+  };
+}
+
+/** Faixa do título de uma carta cuja moldura é `cardScale` × a do guia. */
+function titleWindowForCardScale(viewport: Size, cardScale: number): Rect {
+  const frame = cardFrameRect(viewport);
+  const center = { x: viewport.width / 2, y: viewport.height / 2 };
+  const box = titleBoxRect(frame);
 
   return {
     x: center.x + (box.x - center.x) * cardScale,
@@ -58,13 +84,21 @@ function contains(outer: Rect, inner: Rect): boolean {
 for (const { name, viewport, photo } of DEVICES) {
   test(`${name}: o recorte base cobre a janela do guia`, () => {
     const base = findVariant(buildShotVariants(viewport, photo), 'base');
-    const window = viewRectToPhotoRect(windowForCardScale(viewport, 1), viewport, photo);
+    const window = viewRectToPhotoRect(
+      windowForCardScale(viewport, 1),
+      viewport,
+      photo,
+    );
 
-    assert.ok(contains(base.rect, window), 'a janela do rodapé precisa caber no recorte base');
-    // A janela ocupa a maior parte do recorte: é isso que dá ao ML Kit
-    // caracteres grandes em relação à imagem de entrada.
+    assert.ok(
+      contains(base.rect, window),
+      'a janela do rodapé precisa caber no recorte base',
+    );
     const heightShare = window.height / base.rect.height;
-    assert.ok(heightShare > 0.6, `janela ocupa ${(heightShare * 100).toFixed(0)}% da altura`);
+    assert.ok(
+      heightShare > 0.6,
+      `janela ocupa ${(heightShare * 100).toFixed(0)}% da altura`,
+    );
   });
 
   test(`${name}: variantes de escala cobrem carta maior e menor que o guia`, () => {
@@ -73,21 +107,62 @@ for (const { name, viewport, photo } of DEVICES) {
     const farther = findVariant(variants, 'farther');
 
     assert.ok(
-      contains(closer.rect, viewRectToPhotoRect(windowForCardScale(viewport, 1.15), viewport, photo)),
+      contains(
+        closer.rect,
+        viewRectToPhotoRect(
+          windowForCardScale(viewport, 1.15),
+          viewport,
+          photo,
+        ),
+      ),
       'a variante "closer" precisa cobrir a janela de uma carta 15% maior',
     );
     assert.ok(
-      contains(farther.rect, viewRectToPhotoRect(windowForCardScale(viewport, 0.85), viewport, photo)),
+      contains(
+        farther.rect,
+        viewRectToPhotoRect(
+          windowForCardScale(viewport, 0.85),
+          viewport,
+          photo,
+        ),
+      ),
       'a variante "farther" precisa cobrir a janela de uma carta 15% menor',
     );
   });
 
   test(`${name}: o recorte amplo é a rede de segurança para carta pequena`, () => {
     const wide = findVariant(buildShotVariants(viewport, photo), 'wide');
-    // Carta bem menor que o guia: fica fora de todas as variantes de escala.
-    const tiny = viewRectToPhotoRect(windowForCardScale(viewport, 0.55), viewport, photo);
+    const tiny = viewRectToPhotoRect(
+      windowForCardScale(viewport, 0.55),
+      viewport,
+      photo,
+    );
 
-    assert.ok(contains(wide.rect, tiny), 'a carta pequena precisa cair no recorte amplo');
+    assert.ok(
+      contains(wide.rect, tiny),
+      'a carta pequena precisa cair no recorte amplo',
+    );
+  });
+
+  test(`${name}: a faixa do título cobre o título em todas as escalas`, () => {
+    const band = viewRectToPhotoRect(titleBandRect(viewport), viewport, photo);
+
+    for (const scale of [0.85, 1, 1.15]) {
+      const titleWindow = viewRectToPhotoRect(
+        titleWindowForCardScale(viewport, scale),
+        viewport,
+        photo,
+      );
+
+      assert.ok(
+        contains(band, titleWindow),
+        `o título de uma carta ${scale}× precisa caber na faixa`,
+      );
+    }
+
+    assert.ok(band.x >= 0 && band.y >= 0);
+    assert.ok(band.x + band.width <= photo.width);
+    assert.ok(band.y + band.height <= photo.height);
   });
 
   test(`${name}: nenhum recorte passa dos limites da foto`, () => {
@@ -126,8 +201,14 @@ test('coverMapping vertical é identidade quando preview e foto têm a mesma pro
     { width: 3024, height: 4032 },
   );
 
-  assert.ok(Math.abs(mapping.offsetY) < 1e-6, 'não deveria sobrar sobra vertical');
-  assert.ok(Math.abs(mapping.offsetX) < 1e-6, 'não deveria sobrar sobra horizontal');
+  assert.ok(
+    Math.abs(mapping.offsetY) < 1e-6,
+    'não deveria sobrar sobra vertical',
+  );
+  assert.ok(
+    Math.abs(mapping.offsetX) < 1e-6,
+    'não deveria sobrar sobra horizontal',
+  );
   assert.ok(mapping.scale > 0);
 });
 
@@ -137,14 +218,26 @@ test('coverMapping recorta as laterais da foto em tela 19.5:9', () => {
     { width: 3024, height: 4032 },
   );
 
-  assert.ok(mapping.offsetX < 0, 'a foto é mais larga que a tela: sobra corte lateral');
-  assert.ok(Math.abs(mapping.offsetY) < 1e-6, 'a altura da foto preenche a tela inteira');
+  assert.ok(
+    mapping.offsetX < 0,
+    'a foto é mais larga que a tela: sobra corte lateral',
+  );
+  assert.ok(
+    Math.abs(mapping.offsetY) < 1e-6,
+    'a altura da foto preenche a tela inteira',
+  );
 });
 
 test('dimensões inválidas não geram recortes', () => {
-  assert.deepEqual(buildShotVariants({ width: 0, height: 0 }, { width: 0, height: 0 }), []);
   assert.deepEqual(
-    buildShotVariants({ width: 390, height: 844 }, { width: Number.NaN, height: 1000 }),
+    buildShotVariants({ width: 0, height: 0 }, { width: 0, height: 0 }),
+    [],
+  );
+  assert.deepEqual(
+    buildShotVariants(
+      { width: 390, height: 844 },
+      { width: Number.NaN, height: 1000 },
+    ),
     [],
   );
 });

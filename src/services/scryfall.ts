@@ -2,6 +2,7 @@ import type { ImageURISource } from 'react-native';
 import type { ScryfallCard } from '../types/card';
 import { getCachedCard, makeCacheKey, setCachedCard } from './cardCache';
 import { normalizeCollectorNumber } from './collectorParser';
+import { cardNameMatchesTitle, selectExistingByTitle } from './cardTitle';
 
 const SCRYFALL_BASE_URL = 'https://api.scryfall.com';
 
@@ -71,6 +72,15 @@ export interface CandidateLookupResult extends FetchCardResult {
   candidate: CardCandidateRef;
   /** Posição da hipótese na ordem de confiança enviada (0 = primeira). */
   candidateIndex: number;
+  /**
+   * Havía título lido e nenhuma hipótese existente bateu com o nome da carta.
+   */
+  titleMismatch: boolean;
+}
+
+export interface CandidateLookupOptions {
+  /** Título lido do topo da carta; confirma ou veta candidatos. */
+  titleText?: string | null;
 }
 
 export interface CollectionFetchResult {
@@ -155,6 +165,63 @@ export async function fetchCardBySetAndNumber(
 }
 
 /**
+ * Busca a impressão de uma carta pelo **nome exato** dentro de uma edição.
+ *
+ * Resgate quando o título lido desmente o rodapé (ex.: OCR leu "HOB 14", mas
+ * o título é "Thorin, Mountain-king"): o nome do catálogo local chega aqui
+ * já canônico, então `exact` + `set` devolve a impressão certa.
+ */
+export async function fetchCardByNameInSet(
+  exactName: string,
+  rawSetCode: string,
+): Promise<FetchCardResult> {
+  const setCode = rawSetCode.trim().toLowerCase();
+
+  await waitForRateLimit();
+
+  const url = `${SCRYFALL_BASE_URL}/cards/named?exact=${encodeURIComponent(
+    exactName,
+  )}&set=${encodeURIComponent(setCode)}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: SCRYFALL_HEADERS,
+  });
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new ScryfallError(
+        `Card not found on Scryfall: ${exactName} in ${setCode.toUpperCase()}`,
+        {
+          status: 404,
+          code: 'NOT_FOUND',
+          params: { set: setCode.toUpperCase(), number: exactName },
+        },
+      );
+    }
+    if (response.status === 429) {
+      throw new ScryfallError(
+        'Scryfall request limit reached (HTTP 429). Wait a few seconds.',
+        { status: 429, code: 'RATE_LIMITED' },
+      );
+    }
+    throw new ScryfallError(
+      `Error querying Scryfall (HTTP ${response.status}).`,
+      {
+        status: response.status,
+        code: 'HTTP',
+        params: { status: response.status },
+      },
+    );
+  }
+
+  const card = (await response.json()) as ScryfallCard;
+  await setCachedCard(card.set, card.collector_number, card);
+
+  return { card, fromCache: false };
+}
+
+/**
  * Consulta várias hipóteses de leitura em **uma única** chamada.
  *
  * O OCR erra uma letra com frequência (`BL8` em vez de `BLB`), e o endpoint de
@@ -162,11 +229,17 @@ export async function fetchCardBySetAndNumber(
  * request. Assim o custo de considerar 6 hipóteses é o de uma requisição só —
  * e a primeira que existir vence, na ordem de confiança em que foi enviada.
  *
+ * Com `titleText`, o nome da carta devolvida precisa bater com o título lido:
+ * um número lido errado (`HOB 14` em vez de `HOB 114`) deixa de vencer só por
+ * existir. Sem nenhuma batida, a escolha volta à ordem de confiança.
+ *
  * Devolve `null` quando nenhuma hipótese existe na Scryfall.
  */
 export async function fetchFirstExistingCandidate(
   candidates: readonly CardCandidateRef[],
+  options: CandidateLookupOptions = {},
 ): Promise<CandidateLookupResult | null> {
+  const titleText = options.titleText?.trim() || null;
   const unique: CardCandidateRef[] = [];
   const seen = new Set<string>();
 
@@ -192,7 +265,13 @@ export async function fetchFirstExistingCandidate(
     return null;
   }
 
-  // 1. Cache local: a maioria dos scans repete cartas já vistas.
+  // 1. Cache local em ordem de prioridade. Um acerto só encerra quando:
+  //    - o nome da carta bate com o título lido (quando há título); ou
+  //    - é o primeiro candidato e não há título (um candidato menos confiável
+  //      em cache não pode passar na frente de um mais confiável que ainda
+  //      não foi verificado).
+  // Um acerto que o título desmente é ignorado — evita o cache prender uma
+  // leitura errada antiga (ex.: "hob:14" de um scan que leu 14 no lugar de 114).
   for (let index = 0; index < unique.length; index += 1) {
     const candidate = unique[index];
     const cached = await getCachedCard(
@@ -200,14 +279,36 @@ export async function fetchFirstExistingCandidate(
       candidate.collectorNumber,
     );
 
-    if (cached) {
+    if (!cached) {
+      if (!titleText) {
+        break;
+      }
+      continue;
+    }
+
+    if (titleText) {
+      if (cardNameMatchesTitle(titleText, cached.name)) {
+        return {
+          card: cached,
+          fromCache: true,
+          candidate,
+          candidateIndex: index,
+          titleMismatch: false,
+        };
+      }
+      continue;
+    }
+
+    if (index === 0) {
       return {
         card: cached,
         fromCache: true,
         candidate,
         candidateIndex: index,
+        titleMismatch: false,
       };
     }
+    break;
   }
 
   // 2. Uma requisição para todas as hipóteses.
@@ -254,24 +355,44 @@ export async function fetchFirstExistingCandidate(
     );
   }
 
+  const existing: {
+    candidate: CardCandidateRef;
+    card: ScryfallCard;
+    index: number;
+  }[] = [];
+
   for (let index = 0; index < unique.length; index += 1) {
     const candidate = unique[index];
     const card = byKey.get(
       makeCacheKey(candidate.setCode, candidate.collectorNumber),
     );
 
-    if (!card) {
-      continue;
+    if (card) {
+      existing.push({ candidate, card, index });
     }
-
-    for (const returned of byKey.values()) {
-      await setCachedCard(returned.set, returned.collector_number, returned);
-    }
-
-    return { card, fromCache: false, candidate, candidateIndex: index };
   }
 
-  return null;
+  if (existing.length === 0) {
+    return null;
+  }
+
+  for (const returned of byKey.values()) {
+    await setCachedCard(returned.set, returned.collector_number, returned);
+  }
+
+  const selection = selectExistingByTitle(
+    titleText,
+    existing.map((entry) => entry.card.name),
+  );
+  const chosen = existing[selection?.index ?? 0];
+
+  return {
+    card: chosen.card,
+    fromCache: false,
+    candidate: chosen.candidate,
+    candidateIndex: chosen.index,
+    titleMismatch: Boolean(titleText) && !(selection?.titleMatched ?? false),
+  };
 }
 
 /**
