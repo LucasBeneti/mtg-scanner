@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ListPreviewCard } from '../components/list/ListPreviewCard';
@@ -14,6 +13,10 @@ import { durations } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts, radius } from '../theme/tokens';
 import type { ListSummary } from '../types/list';
+
+const ITEM_SEPARATOR_STYLE = { height: 8 };
+
+const ItemSeparator = () => <View style={ITEM_SEPARATOR_STYLE} />;
 
 export function AllListsScreen() {
   const insets = useSafeAreaInsets();
@@ -45,11 +48,66 @@ export function AllListsScreen() {
     router.replace('/');
   };
 
+  const showList = !isLoading && !error && summaries.length > 0;
+
   return (
     <View style={styles.container}>
       <ThemedStatusBar />
 
-      <ScrollView
+      <Animated.FlatList
+        entering={FadeIn.duration(durations.base)}
+        data={showList ? summaries : []}
+        keyExtractor={(item: ListSummary) => String(item.id)}
+        renderItem={({ item, index }) => (
+          <ListPreviewCard
+            index={index}
+            summary={item}
+            onPress={() => openList(item)}
+          />
+        )}
+        ItemSeparatorComponent={ItemSeparator}
+        ListHeaderComponent={
+          <View>
+            <PressableScale
+              style={styles.backButton}
+              onPress={handleGoBack}
+              accessibilityRole='button'
+              accessibilityLabel={t('a11y.backToHome')}
+            >
+              <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
+            </PressableScale>
+
+            <Text style={styles.title}>{t('lists.allTitle')}</Text>
+            <Text style={styles.subtitle}>
+              {t('lists.allSubtitle', { count: summaries.length })}
+            </Text>
+
+            {isLoading ? (
+              <View style={styles.stateCard}>
+                <ActivityIndicator size='small' color={colors.jade} />
+                <Text style={styles.stateText}>{t('common.loadingLists')}</Text>
+              </View>
+            ) : error ? (
+              <View style={styles.stateCard}>
+                <Text style={styles.errorText}>{error}</Text>
+                <PressableScale
+                  style={styles.retryButton}
+                  onPress={() => void reload()}
+                  accessibilityRole='button'
+                >
+                  <Text style={styles.retryButtonText}>
+                    {t('common.retry')}
+                  </Text>
+                </PressableScale>
+              </View>
+            ) : summaries.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>{t('lists.emptyTitle')}</Text>
+                <Text style={styles.emptyText}>{t('lists.emptyText')}</Text>
+              </View>
+            ) : null}
+          </View>
+        }
         contentContainerStyle={[
           styles.content,
           {
@@ -58,58 +116,9 @@ export function AllListsScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
-      >
-        <PressableScale
-          style={styles.backButton}
-          onPress={handleGoBack}
-          accessibilityRole='button'
-          accessibilityLabel={t('a11y.backToHome')}
-        >
-          <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
-        </PressableScale>
-
-        <Text style={styles.title}>{t('lists.allTitle')}</Text>
-        <Text style={styles.subtitle}>
-          {t('lists.allSubtitle', { count: summaries.length })}
-        </Text>
-
-        {isLoading ? (
-          <View style={styles.stateCard}>
-            <ActivityIndicator size='small' color={colors.jade} />
-            <Text style={styles.stateText}>{t('common.loadingLists')}</Text>
-          </View>
-        ) : error ? (
-          <View style={styles.stateCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <PressableScale
-              style={styles.retryButton}
-              onPress={() => void reload()}
-              accessibilityRole='button'
-            >
-              <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
-            </PressableScale>
-          </View>
-        ) : summaries.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{t('lists.emptyTitle')}</Text>
-            <Text style={styles.emptyText}>{t('lists.emptyText')}</Text>
-          </View>
-        ) : (
-          <Animated.View
-            style={styles.listStack}
-            entering={FadeIn.duration(durations.base)}
-          >
-            {summaries.map((summary, index) => (
-              <ListPreviewCard
-                key={summary.id}
-                index={index}
-                summary={summary}
-                onPress={() => openList(summary)}
-              />
-            ))}
-          </Animated.View>
-        )}
-      </ScrollView>
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+      />
     </View>
   );
 }
@@ -153,9 +162,6 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
     fontFamily: fonts.ui,
     fontSize: 16,
     color: colors.muted,
-  },
-  listStack: {
-    gap: 8,
   },
   stateCard: {
     borderRadius: radius.lg,
