@@ -30,7 +30,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
 
   const [summaries, setSummaries] = useState<ListSummary[]>(initialSummaries);
   const [isLoading, setIsLoading] = useState(initialSummaries.length === 0);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<'errors.loadLists' | null>(null);
 
   const loadSummaries = useCallback(async (): Promise<ListSummary[]> => {
     if (limit == null) {
@@ -54,18 +54,18 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
   );
 
   const reload = useCallback(async () => {
-    setError(null);
+    setErrorKey(null);
 
     try {
       const result = await loadSummaries();
       applySummaries(result);
     } catch (loadError) {
       console.warn('[lists] falha ao carregar listas', loadError);
-      setError(t('errors.loadLists'));
+      setErrorKey('errors.loadLists');
     } finally {
       setIsLoading(false);
     }
-  }, [applySummaries, loadSummaries, t]);
+  }, [applySummaries, loadSummaries]);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,13 +77,13 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
 
           if (active) {
             applySummaries(result);
-            setError(null);
+            setErrorKey(null);
           }
         } catch (loadError) {
           console.warn('[lists] falha ao carregar listas', loadError);
 
           if (active) {
-            setError(t('errors.loadLists'));
+            setErrorKey('errors.loadLists');
           }
         } finally {
           if (active) {
@@ -95,8 +95,13 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
       return () => {
         active = false;
       };
-    }, [applySummaries, loadSummaries, t]),
+    }, [applySummaries, loadSummaries]),
   );
 
-  return { summaries, isLoading, error, reload };
+  return {
+    summaries,
+    isLoading,
+    error: errorKey ? t(errorKey) : null,
+    reload,
+  };
 }

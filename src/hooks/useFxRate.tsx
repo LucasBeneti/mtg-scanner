@@ -59,7 +59,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<Currency>('USD');
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<'errors.loadRate' | null>(null);
   const [isStale, setIsStale] = useState(false);
 
   const rateRef = useRef<FxRate | null>(null);
@@ -99,17 +99,17 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
           rateRef.current = next;
           setRate(next);
           setIsStale(Date.now() - next.fetchedAt >= FX_TTL_MS);
-          setError(null);
+          setErrorKey(null);
         } else {
           setIsStale(true);
-          setError(t('errors.loadRate'));
+          setErrorKey('errors.loadRate');
         }
 
         return next;
       } catch (fetchError) {
         console.warn('[fx] falha ao carregar cotação', fetchError);
         if (mountedRef.current) {
-          setError(t('errors.loadRate'));
+          setErrorKey('errors.loadRate');
         }
         return null;
       } finally {
@@ -119,10 +119,9 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [t],
+    [],
   );
 
-  // Carrega a preferência e a cotação cacheada no boot.
   useEffect(() => {
     let active = true;
 
@@ -170,7 +169,6 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [applyCurrency, fetchRate]);
 
-  // Revalida ao voltar do background — só se já passou do TTL.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
@@ -185,7 +183,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
 
   const setCurrency = useCallback(
     (next: Currency) => {
-      setError(null);
+      setErrorKey(null);
       applyCurrency(next);
 
       if (next === 'BRL') {
@@ -224,10 +222,10 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isRefreshing,
       isStale,
-      error,
+      error: errorKey ? t(errorKey) : null,
       refresh,
     }),
-    [isLoading, isRefreshing, isStale, error, rate, refresh],
+    [errorKey, isLoading, isRefreshing, isStale, rate, refresh, t],
   );
 
   return (

@@ -26,13 +26,10 @@ export function useListDetail(listId: number | null): UseListDetailResult {
   );
   const [detail, setDetail] = useState<ListDetail | null>(initialDetail);
   const [isLoading, setIsLoading] = useState(initialDetail == null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<'errors.loadList' | null>(null);
 
-  // Espelho do estado: handlers otimistas leem daqui sem depender de `detail`
-  // nas closures (mantém as identidades dos callbacks estáveis).
   const detailRef = useRef<ListDetail | null>(initialDetail);
 
-  // Ponto único de escrita: toda transição de estado também renova o cache.
   const applyDetail = useCallback((next: ListDetail | null) => {
     detailRef.current = next;
     setDetail(next);
@@ -52,7 +49,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
 
   /** Recarga somente leitura: só troca o estado se os dados mudaram. */
   const reload = useCallback(async () => {
-    setError(null);
+    setErrorKey(null);
 
     try {
       const result = await fetchDetail();
@@ -66,11 +63,11 @@ export function useListDetail(listId: number | null): UseListDetailResult {
       }
     } catch (loadError) {
       console.warn('[lists] falha ao carregar lista', loadError);
-      setError(t('errors.loadList'));
+      setErrorKey('errors.loadList');
     } finally {
       setIsLoading(false);
     }
-  }, [applyDetail, fetchDetail, t]);
+  }, [applyDetail, fetchDetail]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,13 +90,13 @@ export function useListDetail(listId: number | null): UseListDetailResult {
             ) {
               applyDetail(result);
             }
-            setError(null);
+            setErrorKey(null);
           }
         } catch (loadError) {
           console.warn('[lists] falha ao carregar lista', loadError);
 
           if (active) {
-            setError(t('errors.loadList'));
+            setErrorKey('errors.loadList');
           }
         } finally {
           if (active) {
@@ -111,7 +108,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
       return () => {
         active = false;
       };
-    }, [applyDetail, fetchDetail, listId, t]),
+    }, [applyDetail, fetchDetail, listId]),
   );
 
   const patchItemQuantity = useCallback(
@@ -143,5 +140,11 @@ export function useListDetail(listId: number | null): UseListDetailResult {
     [applyDetail],
   );
 
-  return { detail, isLoading, error, reload, patchItemQuantity };
+  return {
+    detail,
+    isLoading,
+    error: errorKey ? t(errorKey) : null,
+    reload,
+    patchItemQuantity,
+  };
 }

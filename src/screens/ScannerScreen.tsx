@@ -123,6 +123,8 @@ interface AddedToastState {
   listName: string;
 }
 
+type ListModeErrorKey = 'scanner.listNotFound' | 'errors.loadListScan';
+
 interface ScannerScreenProps {
   activeListId?: number | null;
 }
@@ -170,7 +172,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const [manualPrefill, setManualPrefill] = useState<string | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [activeList, setActiveList] = useState<CardList | null>(null);
-  const [listModeError, setListModeError] = useState<string | null>(null);
+  const [listModeError, setListModeError] = useState<ListModeErrorKey | null>(
+    null,
+  );
   const [existingItems, setExistingItems] = useState<ExistingItemsState | null>(
     null,
   );
@@ -277,14 +281,14 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             setListModeError(null);
           } else {
             setActiveList(null);
-            setListModeError(t('scanner.listNotFound'));
+            setListModeError('scanner.listNotFound');
           }
         } catch (error) {
           console.warn('[lists] falha ao carregar lista ativa', error);
 
           if (active) {
             setActiveList(null);
-            setListModeError(t('errors.loadListScan'));
+            setListModeError('errors.loadListScan');
           }
         }
       })();
@@ -292,7 +296,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       return () => {
         active = false;
       };
-    }, [activeListId, t]),
+    }, [activeListId]),
   );
 
   useEffect(() => {
@@ -483,7 +487,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
         if (error instanceof ListNotFoundError) {
           setActiveList(null);
-          setListModeError(t('scanner.listNotFound'));
+          setListModeError('scanner.listNotFound');
         }
         throw error;
       }
@@ -1078,7 +1082,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           entering={FadeInDown.duration(durations.base)}
           exiting={FadeOutDown.duration(durations.fast)}
         >
-          <Text style={styles.listModeErrorText}>{listModeError}</Text>
+          <Text style={styles.listModeErrorText}>{t(listModeError)}</Text>
         </Animated.View>
       ) : null}
 
