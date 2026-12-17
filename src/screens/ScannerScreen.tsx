@@ -891,13 +891,19 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         >
           <Text style={styles.backButtonText}>{t('common.homeArrow')}</Text>
         </Pressable>
-        <Text style={styles.permissionTitle}>
-          {t('scanner.permissionTitle')}
-        </Text>
-        <Text style={styles.permissionDescription}>
-          {t('scanner.permissionText')}
-        </Text>
-        <Pressable style={styles.primaryButton} onPress={requestPermission}>
+        <View style={styles.permissionCopy}>
+          <Text style={styles.permissionTitle}>
+            {t('scanner.permissionTitle')}
+          </Text>
+          <Text style={styles.permissionDescription}>
+            {t('scanner.permissionText')}
+          </Text>
+        </View>
+        <Pressable
+          style={styles.primaryButton}
+          onPress={requestPermission}
+          accessibilityRole='button'
+        >
           <Text style={styles.primaryButtonText}>
             {t('scanner.grantCamera')}
           </Text>
@@ -1036,6 +1042,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             showDebugPanel && styles.debugToggleButtonActive,
           ]}
           onPress={() => setShowDebugPanel((v) => !v)}
+          accessibilityRole='button'
         >
           <Text
             style={[
@@ -1154,6 +1161,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               style={styles.shotBannerPrimaryAction}
               onPress={() => void readCardOnce()}
               disabled={isShooting}
+              accessibilityRole='button'
             >
               <Text style={styles.shotBannerPrimaryActionText}>
                 {t('scanner.tryAgain')}
@@ -1162,6 +1170,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             <Pressable
               style={styles.shotBannerSecondaryAction}
               onPress={() => openManualEntry('banner')}
+              accessibilityRole='button'
             >
               <Text style={styles.shotBannerSecondaryActionText}>
                 {t('scanner.typeCode')}
@@ -1297,6 +1306,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,
+    gap: 24,
+  },
+  permissionCopy: {
+    alignItems: 'center',
+    gap: 10,
   },
   permissionTitle: {
     fontFamily: fonts.display,
@@ -1304,7 +1318,6 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: colors.white,
     textAlign: 'center',
-    marginBottom: 10,
   },
   permissionDescription: {
     fontFamily: fonts.ui,
@@ -1312,13 +1325,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.scannerMuted,
     textAlign: 'center',
-    marginBottom: 24,
   },
   primaryButton: {
     backgroundColor: colors.jade,
     paddingHorizontal: 26,
     paddingVertical: 15,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     ...shadows.button,
   },
   primaryButtonText: {
@@ -1339,6 +1352,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: radius.pill,
+    borderCurve: 'continuous',
     backgroundColor: colors.scannerPanel,
     borderWidth: 1,
     borderColor: colors.scannerHairline,
@@ -1358,11 +1372,13 @@ const styles = StyleSheet.create({
     left: 20,
     right: 20,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: 'rgba(79, 185, 157, 0.38)',
     backgroundColor: colors.scannerPanel,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    gap: 3,
     zIndex: 9,
   },
   listModeErrorBar: {
@@ -1376,7 +1392,6 @@ const styles = StyleSheet.create({
     color: colors.jadeLight,
   },
   listModeName: {
-    marginTop: 3,
     fontFamily: fonts.uiMedium,
     fontSize: 16,
     color: colors.white,
@@ -1395,6 +1410,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: 'rgba(79, 185, 157, 0.4)',
     backgroundColor: 'rgba(14, 21, 18, 0.94)',
@@ -1404,6 +1420,7 @@ const styles = StyleSheet.create({
   },
   addedToastInfo: {
     flex: 1,
+    gap: 2,
   },
   addedToastTitle: {
     fontFamily: fonts.uiBold,
@@ -1411,13 +1428,13 @@ const styles = StyleSheet.create({
     color: colors.jadeLight,
   },
   addedToastSubtitle: {
-    marginTop: 2,
     fontFamily: fonts.ui,
     fontSize: 12,
     color: colors.scannerMuted,
   },
   addedToastAction: {
     borderRadius: radius.pill,
+    borderCurve: 'continuous',
     backgroundColor: 'rgba(79, 185, 157, 0.16)',
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1432,6 +1449,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: radius.pill,
+    borderCurve: 'continuous',
     backgroundColor: colors.scannerPanel,
     borderWidth: 1,
     borderColor: colors.scannerHairline,
@@ -1458,6 +1476,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: radius.pill,
+    borderCurve: 'continuous',
     backgroundColor: colors.scannerPanel,
     borderWidth: 1,
     borderColor: 'rgba(79, 185, 157, 0.35)',
@@ -1473,6 +1492,7 @@ const styles = StyleSheet.create({
     right: 20,
     backgroundColor: 'rgba(14, 21, 18, 0.96)',
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     padding: 14,
     borderWidth: 1,
     borderColor: colors.ember,
@@ -1503,6 +1523,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 66,
     borderRadius: 8,
+    borderCurve: 'continuous',
     backgroundColor: '#000',
     borderWidth: 1,
     borderColor: colors.ember,
@@ -1510,12 +1531,12 @@ const styles = StyleSheet.create({
   shotBannerInfo: {
     flex: 1,
     paddingRight: 20,
+    gap: 3,
   },
   shotBannerTitle: {
     fontFamily: fonts.uiBold,
     fontSize: 16,
     color: '#F0A18A',
-    marginBottom: 3,
   },
   shotBannerSubtitle: {
     fontFamily: fonts.ui,
@@ -1532,6 +1553,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.jade,
     alignItems: 'center',
     ...shadows.button,
@@ -1545,6 +1567,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: colors.scannerHairline,
@@ -1566,6 +1589,7 @@ const styles = StyleSheet.create({
   controlColumn: {
     width: 56,
     alignItems: 'center',
+    gap: 8,
   },
   controlButton: {
     width: 44,
@@ -1591,7 +1615,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   controlLabel: {
-    marginTop: 8,
     fontFamily: fonts.uiBold,
     fontSize: 12,
     letterSpacing: 1.1,
@@ -1599,6 +1622,7 @@ const styles = StyleSheet.create({
   },
   shutterColumn: {
     alignItems: 'center',
+    gap: 10,
   },
   shotButton: {
     width: 76,
@@ -1626,13 +1650,13 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 4,
+    borderCurve: 'continuous',
     backgroundColor: colors.ink,
   },
   shotButtonDisabled: {
     opacity: 0.55,
   },
   shotLabel: {
-    marginTop: 10,
     fontFamily: fonts.uiBold,
     fontSize: 12,
     letterSpacing: 1.3,

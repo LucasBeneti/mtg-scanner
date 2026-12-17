@@ -217,57 +217,59 @@ export function ScannerDebugPanel({
         )}
 
         <View style={styles.ocrTextBox}>
-          <Text style={styles.ocrLabel}>{t('scanner.rawOcr')}</Text>
-          <Text style={styles.ocrRawText} numberOfLines={3}>
-            {snapshot?.errorMessage
-              ? t('scanner.errorColon', { message: snapshot.errorMessage })
-              : snapshot?.rawText
-                ? snapshot.rawText.replace(/\s+/g, ' ')
-                : t('scanner.noTextDetected')}
-          </Text>
+          <View>
+            <Text style={styles.ocrLabel}>{t('scanner.rawOcr')}</Text>
+            <Text style={styles.ocrRawText} numberOfLines={3}>
+              {snapshot?.errorMessage
+                ? t('scanner.errorColon', { message: snapshot.errorMessage })
+                : snapshot?.rawText
+                  ? snapshot.rawText.replace(/\s+/g, ' ')
+                  : t('scanner.noTextDetected')}
+            </Text>
+          </View>
 
-          <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-            {t('scanner.titleLabel')}
-          </Text>
-          <Text style={styles.ocrRawText} numberOfLines={1}>
-            {snapshot?.titleText ?? '—'}
-          </Text>
+          <View>
+            <Text style={styles.ocrLabel}>{t('scanner.titleLabel')}</Text>
+            <Text style={styles.ocrRawText} numberOfLines={1}>
+              {snapshot?.titleText ?? '—'}
+            </Text>
+          </View>
 
-          <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-            {t('scanner.parser')}
-          </Text>
-          <Text
-            style={[
-              styles.parsedValue,
-              activeCandidate && styles.parsedValueConfirmed,
-              !activeCandidate &&
-                snapshot?.rejectReason &&
-                styles.parsedValueRejected,
-            ]}
-          >
-            {activeCandidate
-              ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"${snapshot?.parsedBy ? ` (${snapshot.parsedBy})` : ''}`
-              : snapshot?.rejectReason
-                ? t(`scanner.reject.${snapshot.rejectReason}`)
-                : t('scanner.waiting')}
-          </Text>
+          <View>
+            <Text style={styles.ocrLabel}>{t('scanner.parser')}</Text>
+            <Text
+              style={[
+                styles.parsedValue,
+                activeCandidate && styles.parsedValueConfirmed,
+                !activeCandidate &&
+                  snapshot?.rejectReason &&
+                  styles.parsedValueRejected,
+              ]}
+            >
+              {activeCandidate
+                ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"${snapshot?.parsedBy ? ` (${snapshot.parsedBy})` : ''}`
+                : snapshot?.rejectReason
+                  ? t(`scanner.reject.${snapshot.rejectReason}`)
+                  : t('scanner.waiting')}
+            </Text>
+          </View>
 
-          <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-            {t('scanner.crops')}
-          </Text>
-          {snapshot?.attempts.length ? (
-            snapshot.attempts.map((attempt) => (
-              <Text key={attempt.variantId} style={styles.debugAttemptText}>
-                {`${attempt.variantId} · ${attempt.width}×${attempt.height} · prep ${attempt.prepMs}ms · ocr ${attempt.durationMs}ms · ${
-                  attempt.parsed
-                    ? `${attempt.parsed.setCode} ${attempt.parsed.collectorNumber}`
-                    : (attempt.rejectReason ?? '—')
-                }`}
-              </Text>
-            ))
-          ) : (
-            <Text style={styles.debugAttemptText}>—</Text>
-          )}
+          <View>
+            <Text style={styles.ocrLabel}>{t('scanner.crops')}</Text>
+            {snapshot?.attempts.length ? (
+              snapshot.attempts.map((attempt) => (
+                <Text key={attempt.variantId} style={styles.debugAttemptText}>
+                  {`${attempt.variantId} · ${attempt.width}×${attempt.height} · prep ${attempt.prepMs}ms · ocr ${attempt.durationMs}ms · ${
+                    attempt.parsed
+                      ? `${attempt.parsed.setCode} ${attempt.parsed.collectorNumber}`
+                      : (attempt.rejectReason ?? '—')
+                  }`}
+                </Text>
+              ))
+            ) : (
+              <Text style={styles.debugAttemptText}>—</Text>
+            )}
+          </View>
         </View>
       </View>
 
@@ -338,6 +340,7 @@ export function ScannerDebugPanel({
               ]}
               onPress={() => void handleSaveCorpus()}
               disabled={!snapshot?.photoUri || corpusBusy}
+              accessibilityRole='button'
             >
               <Text style={styles.corpusButtonText}>
                 {t('scanner.corpusSave')}
@@ -351,6 +354,7 @@ export function ScannerDebugPanel({
               ]}
               onPress={() => void handleReplayCorpus()}
               disabled={corpusBusy}
+              accessibilityRole='button'
             >
               <Text style={styles.corpusButtonText}>
                 {corpusBusy ? '…' : t('scanner.corpusReplay')}
@@ -381,15 +385,16 @@ const styles = StyleSheet.create({
     right: 20,
     backgroundColor: 'rgba(14, 21, 18, 0.94)',
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     padding: 14,
     borderWidth: 1,
     borderColor: colors.scannerHairline,
+    gap: 8,
   },
   debugHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
   },
   debugBadge: {
     fontFamily: fonts.uiBold,
@@ -411,6 +416,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 100,
     borderRadius: 10,
+    borderCurve: 'continuous',
     backgroundColor: '#000',
     borderWidth: 1,
     borderColor: colors.brassBright,
@@ -426,14 +432,12 @@ const styles = StyleSheet.create({
   },
   ocrTextBox: {
     flex: 1,
+    gap: 4,
   },
   ocrLabel: {
     fontFamily: fonts.ui,
     fontSize: 12,
     color: colors.scannerMuted,
-  },
-  parsedLabel: {
-    marginTop: 4,
   },
   ocrRawText: {
     color: '#E8E3D8',
@@ -452,7 +456,6 @@ const styles = StyleSheet.create({
     color: '#F0A18A',
   },
   debugFooter: {
-    marginTop: 8,
     gap: 1,
   },
   debugFooterText: {
@@ -465,6 +468,7 @@ const styles = StyleSheet.create({
     width: DEBUG_PHOTO_BOX.width,
     height: DEBUG_PHOTO_BOX.height,
     borderRadius: 10,
+    borderCurve: 'continuous',
     backgroundColor: '#000',
     borderWidth: 1,
     borderColor: colors.brassBright,
@@ -485,7 +489,6 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
   corpusBox: {
-    marginTop: 8,
     gap: 6,
     borderTopWidth: 1,
     borderTopColor: colors.scannerHairline,
@@ -501,6 +504,7 @@ const styles = StyleSheet.create({
     minHeight: 34,
     paddingHorizontal: 8,
     borderRadius: 9,
+    borderCurve: 'continuous',
     backgroundColor: '#1A211D',
     borderWidth: 1,
     borderColor: colors.scannerHairline,
@@ -512,6 +516,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 9,
+    borderCurve: 'continuous',
     backgroundColor: colors.jade,
   },
   corpusButtonSecondary: {
