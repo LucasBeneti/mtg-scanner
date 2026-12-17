@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "scheme": "mtgscanner",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/ms-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -21,14 +21,14 @@
         "android.permission.CAMERA"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#20232A",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#15735B",
+        "foregroundImage": "./assets/ms-android-icon-foreground.png",
+        "monochromeImage": "./assets/ms-android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/ms-favicon.png"
     },
     "experiments": {
       "typedRoutes": true
@@ -59,7 +59,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#F6F2E9",
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/ms-splash-icon.png",
           "imageWidth": 200
         }
       ],
