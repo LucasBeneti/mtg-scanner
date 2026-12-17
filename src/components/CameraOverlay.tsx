@@ -15,7 +15,9 @@ interface CameraOverlayProps {
  * moldura vem pronta do scanner para o guia e o ponto de foco usarem o mesmo
  * retângulo.
  */
-export function CameraOverlay({ frame }: CameraOverlayProps) {
+export const CameraOverlay = React.memo(function CameraOverlay({
+  frame,
+}: CameraOverlayProps) {
   const t = useAppT();
 
   if (!frame) {
@@ -67,7 +69,7 @@ export function CameraOverlay({ frame }: CameraOverlayProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   overlayContainer: {

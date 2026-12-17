@@ -1,6 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useAppT } from '../i18n/useAppT';
 import {
   ActivityIndicator,
@@ -136,16 +142,17 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     useCameraPermission();
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const cardFrame = cardFrameRect({
-    width: windowWidth,
-    height: windowHeight,
-  });
+  const cardFrame = useMemo(
+    () => cardFrameRect({ width: windowWidth, height: windowHeight }),
+    [windowWidth, windowHeight],
+  );
 
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_4_3,
     quality: 0.95,
     qualityPrioritization: 'balanced',
   });
+  const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
 
   const cameraRef = useRef<CameraRef>(null);
 
@@ -879,6 +886,56 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     router.replace('/');
   };
 
+  const handleCameraConfigured = useCallback(() => {
+    setIsCameraConfigured(true);
+    void photoOutput
+      .prepareSettings([{ flashMode: 'off', enableDistortionCorrection: false }])
+      .catch(() => undefined);
+  }, [photoOutput]);
+
+  const handleCameraStarted = useCallback(() => {
+    setIsCameraStarted(true);
+  }, []);
+
+  const handleCameraStopped = useCallback(() => {
+    setIsCameraStarted(false);
+  }, []);
+
+  const handleCameraError = useCallback((error: unknown) => {
+    console.warn('[camera]', error);
+  }, []);
+
+  const handleCollapseResultSheet = useCallback(() => {
+    setSheetExpanded(false);
+  }, []);
+
+  const lastResultFromCache = lastReadResult?.fromCache ?? false;
+
+  const handleExpandResultSheet = useCallback(() => {
+    track('card sheet expanded', {
+      source: 'peek',
+      from_cache: lastResultFromCache,
+    });
+    setSheetExpanded(true);
+  }, [lastResultFromCache]);
+
+  const handleSkipCard = useCallback(() => {
+    if (activeList && lastReadResult) {
+      track('card skipped', {
+        list_id: activeList.id,
+        set_code: lastReadResult.card.set,
+      });
+      recordCardSkipped();
+    }
+
+    handleCollapseResultSheet();
+  }, [
+    activeList,
+    handleCollapseResultSheet,
+    lastReadResult,
+    recordCardSkipped,
+  ]);
+
   if (!hasPermission) {
     return (
       <View style={styles.permissionContainer}>
@@ -923,30 +980,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     recordTorchUsed();
     setHasToggledTorch(true);
     setTorchOn((v) => !v);
-  };
-
-  const handleCollapseResultSheet = () => {
-    setSheetExpanded(false);
-  };
-
-  const handleExpandResultSheet = () => {
-    track('card sheet expanded', {
-      source: 'peek',
-      from_cache: lastReadResult?.fromCache ?? false,
-    });
-    setSheetExpanded(true);
-  };
-
-  const handleSkipCard = () => {
-    if (activeList && lastReadResult) {
-      track('card skipped', {
-        list_id: activeList.id,
-        set_code: lastReadResult.card.set,
-      });
-      recordCardSkipped();
-    }
-
-    handleCollapseResultSheet();
   };
 
   const openManualEntry = (source: 'banner' | 'button') => {
@@ -1001,19 +1034,12 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
               : 'off'
             : undefined
         }
-        outputs={[photoOutput]}
-        onConfigured={() => {
-          setIsCameraConfigured(true);
-          void photoOutput
-            .prepareSettings([
-              { flashMode: 'off', enableDistortionCorrection: false },
-            ])
-            .catch(() => undefined);
-        }}
-        onStarted={() => setIsCameraStarted(true)}
-        onPreviewStarted={() => setIsCameraStarted(true)}
-        onStopped={() => setIsCameraStarted(false)}
-        onError={(e) => console.warn('[camera]', e)}
+        outputs={cameraOutputs}
+        onConfigured={handleCameraConfigured}
+        onStarted={handleCameraStarted}
+        onPreviewStarted={handleCameraStarted}
+        onStopped={handleCameraStopped}
+        onError={handleCameraError}
       />
 
       <CameraOverlay frame={cardFrame} />
@@ -1245,7 +1271,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
       <CardResultSheet
         card={lastReadResult?.card ?? null}
-        fromCache={lastReadResult?.fromCache ?? false}
+        fromCache={lastResultFromCache}
         expanded={sheetExpanded}
         onExpand={handleExpandResultSheet}
         onCollapse={handleCollapseResultSheet}

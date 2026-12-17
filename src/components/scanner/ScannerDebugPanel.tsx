@@ -116,7 +116,7 @@ async function countCorpusEntries(): Promise<number | null> {
   }
 }
 
-export function ScannerDebugPanel({
+export const ScannerDebugPanel = React.memo(function ScannerDebugPanel({
   top,
   snapshot,
   onError,
@@ -377,7 +377,7 @@ export function ScannerDebugPanel({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   debugPanel: {

@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useAppT } from '../i18n/useAppT';
 import {
   Animated,
@@ -23,13 +29,6 @@ import type { CardFinish } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { parseUsdToCents } from '../utils/money';
 import { AddToListSection } from './list/AddToListSection';
-
-/*
- * Este componente usa Animated + PanResponder de forma imperativa. Os
- * handlers de gesto leem refs apenas durante o gesto, nunca durante o render;
- * a regra react-hooks/refs não modela esse caso e gera falsos positivos.
- */
-/* eslint-disable react-hooks/refs */
 
 interface CardResultSheetProps {
   card: ScryfallCard | null;
@@ -65,8 +64,10 @@ export function getCardPeekHeight(bottomInset: number): number {
   );
 }
 
-function getDefaultFinish(card: ScryfallCard): FinishOption {
-  const available = getAvailableFinishes(card);
+function getDefaultFinish(
+  card: ScryfallCard,
+  available: FinishOption[],
+): FinishOption {
   const isAvailable = (finish: FinishOption) =>
     available.length === 0 || available.includes(finish);
 
@@ -89,7 +90,7 @@ function getDefaultFinish(card: ScryfallCard): FinishOption {
   return firstWithPrice?.finish ?? firstAvailable?.finish ?? 'normal';
 }
 
-export function CardResultSheet({
+export const CardResultSheet = React.memo(function CardResultSheet({
   card,
   fromCache,
   expanded,
@@ -133,6 +134,49 @@ export function CardResultSheet({
   }, [onExpand, onCollapse]);
 
   const peekHeight = getCardPeekHeight(insets.bottom);
+
+  const imageSource = useMemo(
+    () => (card ? getCardImageSource(card) : null),
+    [card],
+  );
+
+  const finishData = useMemo(() => {
+    if (!card) {
+      return null;
+    }
+
+    const availableFinishes = getAvailableFinishes(card);
+    const isFinishAvailable = (finish: FinishOption) =>
+      availableFinishes.length === 0 || availableFinishes.includes(finish);
+    const finishes: FinishPriceItem[] = [
+      {
+        key: 'normal',
+        label: t('finish.normal'),
+        usd: card.prices.usd,
+        eur: card.prices.eur,
+        available: isFinishAvailable('normal'),
+      },
+      {
+        key: 'foil',
+        label: t('finish.foil'),
+        usd: card.prices.usd_foil,
+        eur: card.prices.eur_foil,
+        available: isFinishAvailable('foil'),
+      },
+      {
+        key: 'etched',
+        label: t('finish.etched'),
+        usd: card.prices.usd_etched,
+        eur: card.prices.eur_etched ?? null,
+        available: isFinishAvailable('etched'),
+      },
+    ];
+
+    return {
+      finishes,
+      defaultFinish: getDefaultFinish(card, availableFinishes),
+    };
+  }, [card, t]);
 
   const animateTo = useCallback(
     (toValue: number) => {
@@ -232,43 +276,14 @@ export function CardResultSheet({
     animateTo(expanded ? 0 : sheetHeight);
   }, [expanded, sheetHeight, animateTo]);
 
-  if (!card) {
+  if (!card || !finishData) {
     return null;
   }
 
+  const { finishes, defaultFinish } = finishData;
   const selectedFinish =
-    finishSelection.cardId === card.id
-      ? finishSelection.finish
-      : getDefaultFinish(card);
+    finishSelection.cardId === card.id ? finishSelection.finish : defaultFinish;
   const imageFailed = imageFailure.failed && imageFailure.cardId === card.id;
-
-  const availableFinishes = getAvailableFinishes(card);
-  const isFinishAvailable = (finish: CardFinish) =>
-    availableFinishes.length === 0 || availableFinishes.includes(finish);
-
-  const finishes: FinishPriceItem[] = [
-    {
-      key: 'normal',
-      label: t('finish.normal'),
-      usd: card.prices.usd,
-      eur: card.prices.eur,
-      available: isFinishAvailable('normal'),
-    },
-    {
-      key: 'foil',
-      label: t('finish.foil'),
-      usd: card.prices.usd_foil,
-      eur: card.prices.eur_foil,
-      available: isFinishAvailable('foil'),
-    },
-    {
-      key: 'etched',
-      label: t('finish.etched'),
-      usd: card.prices.usd_etched,
-      eur: card.prices.eur_etched ?? null,
-      available: isFinishAvailable('etched'),
-    },
-  ];
 
   const activeFinish =
     finishes.find(
@@ -276,7 +291,6 @@ export function CardResultSheet({
     ) ??
     finishes.find((finish) => finish.available) ??
     finishes[0];
-  const imageSource = getCardImageSource(card);
   const oracleText =
     card.oracle_text ??
     card.card_faces
@@ -578,7 +592,7 @@ export function CardResultSheet({
       </Animated.View>
     </View>
   );
-}
+});
 
 const useStyles = makeStyles(({ colors, shadows }) => ({
   overlay: {
