@@ -31,12 +31,14 @@ async function main() {
   }
 
   const payload = await response.json();
+  const seen = new Set();
   const names = [];
 
   for (const value of payload.data ?? []) {
     const name = String(value ?? '').trim();
 
-    if (name.length > 0 && !names.includes(name)) {
+    if (name.length > 0 && !seen.has(name)) {
+      seen.add(name);
       names.push(name);
     }
   }

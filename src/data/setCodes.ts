@@ -1,5 +1,5 @@
 // Gerado por scripts/generate-set-codes.mjs — não edite à mão.
-// Fonte: https://api.scryfall.com/sets · 1064 edições · gerado em 2026-12-13
+// Fonte: https://api.scryfall.com/sets · 1064 edições · gerado em 2026-12-17
 export const SET_CODES: readonly string[] = [
   '10e',
   '2ed',

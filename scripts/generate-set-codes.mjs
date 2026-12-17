@@ -29,6 +29,7 @@ async function main() {
   }
 
   const payload = await response.json();
+  const seen = new Set();
   const codes = [];
 
   for (const set of payload.data ?? []) {
@@ -36,7 +37,8 @@ async function main() {
       .trim()
       .toLowerCase();
 
-    if (/^[a-z0-9]{2,5}$/.test(code) && !codes.includes(code)) {
+    if (/^[a-z0-9]{2,5}$/.test(code) && !seen.has(code)) {
+      seen.add(code);
       codes.push(code);
     }
   }

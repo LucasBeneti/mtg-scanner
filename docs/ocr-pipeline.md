@@ -219,8 +219,9 @@ As fotos ficam em `ocr-corpus/` no sandbox do app e **não** vão para o repo.
 ## Regenerar as listas da Scryfall
 
 ```bash
-node scripts/generate-set-codes.mjs
-node scripts/generate-card-names.mjs
+npm run generate:sets
+npm run generate:cards
+# ou: npm run generate:data
 ```
 
 Rode a cada release (edições vêm de `GET https://api.scryfall.com/sets`; nomes

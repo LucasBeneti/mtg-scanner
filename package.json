@@ -48,7 +48,10 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"src/**/*.test.ts\""
+    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"src/**/*.test.ts\"",
+    "generate:sets": "node scripts/generate-set-codes.mjs",
+    "generate:cards": "node scripts/generate-card-names.mjs",
+    "generate:data": "npm run generate:sets && npm run generate:cards"
   },
   "private": true
 }
