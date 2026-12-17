@@ -22,9 +22,11 @@ interface UseListSummariesResult {
 export function useListSummaries(limit?: number): UseListSummariesResult {
   const t = useAppT();
 
-  const cachedSummaries = getCachedListSummaries();
-  const initialSummaries =
-    limit == null ? cachedSummaries : cachedSummaries.slice(0, limit);
+  const [initialSummaries] = useState<ListSummary[]>(() => {
+    const cachedSummaries = getCachedListSummaries();
+
+    return limit == null ? cachedSummaries : cachedSummaries.slice(0, limit);
+  });
 
   const [summaries, setSummaries] = useState<ListSummary[]>(initialSummaries);
   const [isLoading, setIsLoading] = useState(initialSummaries.length === 0);

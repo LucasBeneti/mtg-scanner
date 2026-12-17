@@ -22,7 +22,6 @@ function readStoredMode(): ThemeMode {
 
 interface ThemeContextValue extends Theme {
   setMode: (mode: ThemeMode) => void;
-  toggleMode: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -35,17 +34,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void Storage.setItem(THEME_STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
-  const toggleMode = useCallback(() => {
-    setMode(mode === 'dark' ? 'light' : 'dark');
-  }, [mode, setMode]);
-
   const value = useMemo<ThemeContextValue>(
     () => ({
       ...themes[mode],
       setMode,
-      toggleMode,
     }),
-    [mode, setMode, toggleMode],
+    [mode, setMode],
   );
 
   return (

@@ -54,6 +54,7 @@ interface ScannerDebugPanelProps {
 }
 
 const DEBUG_PHOTO_BOX = { width: 132, height: 132 } as const;
+const WHITESPACE_PATTERN = /\s+/g;
 
 function DebugPhotoOverlay({ snapshot }: { snapshot: ShotDebugSnapshot }) {
   const { decodedWidth, decodedHeight } = snapshot;
@@ -223,7 +224,7 @@ export function ScannerDebugPanel({
               {snapshot?.errorMessage
                 ? t('scanner.errorColon', { message: snapshot.errorMessage })
                 : snapshot?.rawText
-                  ? snapshot.rawText.replace(/\s+/g, ' ')
+                  ? snapshot.rawText.replace(WHITESPACE_PATTERN, ' ')
                   : t('scanner.noTextDetected')}
             </Text>
           </View>

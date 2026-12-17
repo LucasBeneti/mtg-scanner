@@ -21,7 +21,9 @@ interface UseListDetailResult {
 export function useListDetail(listId: number | null): UseListDetailResult {
   const t = useAppT();
 
-  const initialDetail = listId == null ? null : getCachedListDetail(listId);
+  const [initialDetail] = useState<ListDetail | null>(() =>
+    listId == null ? null : getCachedListDetail(listId),
+  );
   const [detail, setDetail] = useState<ListDetail | null>(initialDetail);
   const [isLoading, setIsLoading] = useState(initialDetail == null);
   const [error, setError] = useState<string | null>(null);
