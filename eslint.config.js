@@ -7,4 +7,9 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    rules: {
+      'react/jsx-no-leaked-render': 'error',
+    },
+  },
 ]);

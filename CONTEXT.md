@@ -48,6 +48,10 @@ _Avoid_: caixa amarela, recorte, sub-caixa
 A trava de foco definida pelo usuário ao tocar na pré-visualização: o foco da câmera desloca para o ponto tocado e fica travado ali (só AF; exposição e balanço de branco continuam automáticos) até o próximo toque. O disparo do Scan nunca altera o foco; sem trava, a câmera usa o AF contínuo padrão.
 _Avoid_: autofoco do app, foco automático
 
+**Focus ring**:
+Indicador visual temporário que aparece no ponto tocado da pré-visualização ao definir uma User focus lock.
+_Avoid_: anel de foco, marca de foco
+
 **List**:
 Um agrupamento nomeado de cartas que o usuário possui. Listas são independentes e podem se sobrepor.
 _Avoid_: coleção, inventário
