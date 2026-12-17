@@ -9,7 +9,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
   type GestureResponderEvent,
@@ -37,6 +36,11 @@ import {
   getCardPeekHeight,
 } from '../components/CardResultSheet';
 import { ManualFallbackModal } from '../components/ManualFallbackModal';
+import {
+  ScannerDebugPanel,
+  type ShotDebugSnapshot,
+  type ShotFailureReason,
+} from '../components/scanner/ScannerDebugPanel';
 import { PressableScale } from '../components/motion/PressableScale';
 import { useHaptics } from '../hooks/useHaptics';
 import { useScannerAnalytics } from '../hooks/useScannerAnalytics';
@@ -48,20 +52,12 @@ import {
   type RankedCandidate,
 } from '../services/candidateRanking';
 import { measureBlurFromFile } from '../services/imageOps';
-import type { LadderRejectReason } from '../services/ocrLadder';
 import { BLUR_RETAKE_BELOW } from '../services/ocrPreprocess';
 import {
   deleteFileQuietly,
   readCollectorFromPhoto,
-  type AttemptRecord,
   type ShotReadResult,
 } from '../services/ocrPipeline';
-import {
-  listCorpusEntries,
-  replayCorpus,
-  saveCorpusEntry,
-  type ReplaySummary,
-} from '../services/scanCorpus';
 import { resolveScan } from '../services/scanResolver';
 import type {
   CardRef,
@@ -84,7 +80,6 @@ import {
   ListNotFoundError,
   touchListAccess,
 } from '../services/listsRepository';
-import type { Rect } from '../types/geometry';
 import type { ParsedCollectorInfo, ScryfallCard } from '../types/card';
 import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
@@ -116,37 +111,6 @@ interface CapturedPhoto {
   height: number;
 }
 
-/** Motivos de falha que o app reporta (parser + validação de sigla). */
-type ShotFailureReason = LadderRejectReason | 'unknown_set';
-
-interface ShotDebugSnapshot {
-  /** Foto capturada — só é mantida em desenvolvimento (painel aberto). */
-  photoUri: string;
-  croppedUri: string;
-  rawText: string;
-  /** Melhor leitura do título da carta, ou null se o OCR do topo falhou. */
-  titleText: string | null;
-  photoWidth: number;
-  photoHeight: number;
-  decodedWidth: number;
-  decodedHeight: number;
-  cropRect: Rect | null;
-  /** A foto foi tirada com o foco travado por um toque do usuário. */
-  focusLocked: boolean;
-  captureMs: number;
-  decodeMs: number;
-  ocrMs: number;
-  totalMs: number;
-  attempts: AttemptRecord[];
-  parsedCandidate: ParsedCollectorInfo | null;
-  rejectReason: ShotFailureReason | null;
-  /** Regra do parser que aceitou a leitura. */
-  parsedBy: string | null;
-  blurScore: number | null;
-  recaptured: boolean;
-  errorMessage?: string;
-}
-
 interface ExistingItemsState {
   listId: number;
   cardId: string;
@@ -157,63 +121,6 @@ interface AddedToastState {
   message: string;
   listId: number;
   listName: string;
-}
-
-const DEBUG_PHOTO_BOX = { width: 132, height: 132 } as const;
-
-/**
- * Foto com os retângulos de todas as variantes desenhados por cima.
- *
- * É a verificação visual da premissa de geometria (preview 4:3 → foto): se a
- * caixa do rodapé não cair sobre as letras, o mapeamento está errado naquele
- * aparelho.
- */
-function DebugPhotoOverlay({ snapshot }: { snapshot: ShotDebugSnapshot }) {
-  const { decodedWidth, decodedHeight } = snapshot;
-
-  if (!decodedWidth || !decodedHeight || !snapshot.photoUri) {
-    return null;
-  }
-
-  const scale = Math.min(
-    DEBUG_PHOTO_BOX.width / decodedWidth,
-    DEBUG_PHOTO_BOX.height / decodedHeight,
-  );
-  const drawWidth = decodedWidth * scale;
-  const drawHeight = decodedHeight * scale;
-  const offsetX = (DEBUG_PHOTO_BOX.width - drawWidth) / 2;
-  const offsetY = (DEBUG_PHOTO_BOX.height - drawHeight) / 2;
-
-  return (
-    <View style={styles.debugPhotoBox}>
-      <Image
-        source={{ uri: snapshot.photoUri }}
-        style={{
-          position: 'absolute',
-          left: offsetX,
-          top: offsetY,
-          width: drawWidth,
-          height: drawHeight,
-        }}
-        resizeMode='stretch'
-      />
-      {snapshot.attempts.map((attempt) => (
-        <View
-          key={attempt.variantId}
-          style={[
-            styles.debugCropRect,
-            attempt.variantId === 'base' && styles.debugCropRectBase,
-            {
-              left: offsetX + attempt.rect.x * scale,
-              top: offsetY + attempt.rect.y * scale,
-              width: Math.max(2, attempt.rect.width * scale),
-              height: Math.max(2, attempt.rect.height * scale),
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
 }
 
 interface ScannerScreenProps {
@@ -233,9 +140,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   });
 
   const photoOutput = usePhotoOutput({
-    // 'balanced' evita a sequência 3A de pré-captura do CameraX
-    // (CAPTURE_MODE_MAXIMIZE_QUALITY), que refocava na hora do disparo.
-    // O decode já reduz para 2600 px, então 0,95 é indistinguível do 1.0.
     targetResolution: CommonResolutions.UHD_4_3,
     quality: 0.95,
     qualityPrioritization: 'balanced',
@@ -264,12 +168,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const [scryfallError, setScryfallError] = useState<string | null>(null);
   const [manualModalVisible, setManualModalVisible] = useState(false);
   const [manualPrefill, setManualPrefill] = useState<string | null>(null);
-  const [corpusCount, setCorpusCount] = useState(0);
-  const [corpusTruth, setCorpusTruth] = useState('');
-  const [replaySummary, setReplaySummary] = useState<ReplaySummary | null>(
-    null,
-  );
-  const [corpusBusy, setCorpusBusy] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [activeList, setActiveList] = useState<CardList | null>(null);
   const [listModeError, setListModeError] = useState<string | null>(null);
@@ -330,8 +228,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     }
   }, [debugSnapshot?.croppedUri]);
 
-  // A foto fica no cache para o overlay do painel e o corpus; a anterior é
-  // descartada assim que a nova entra na tela.
   useEffect(() => {
     const currentUri = debugSnapshot?.photoUri;
     if (!currentUri) {
@@ -345,22 +241,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       deleteFileQuietly(previousUri);
     }
   }, [debugSnapshot?.photoUri]);
-
-  const refreshCorpusCount = useCallback(async () => {
-    if (!__DEV__) {
-      return;
-    }
-
-    try {
-      setCorpusCount((await listCorpusEntries()).length);
-    } catch {
-      // Corpus é ferramenta de desenvolvimento: falha não pode atrapalhar.
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshCorpusCount();
-  }, [refreshCorpusCount]);
 
   useEffect(() => {
     if (!hasPermission && canRequestPermission) {
@@ -807,20 +687,10 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       const parsed = readResult.info;
       let failureReason: ShotFailureReason | null = readResult.rejectReason;
 
-      // A sigla precisa existir na Scryfall: assim "o OCR leu lixo" não vira
-      // uma requisição e não vira "carta não encontrada".
       if (parsed && !failureReason && !setCodeIndex.repair(parsed.setCode)) {
         failureReason = 'unknown_set';
       }
 
-      // O resultado aceito vai **primeiro**: o consenso entre recortes pode
-      // discordar da ordem de score do parser, e a consulta à Scryfall devolve
-      // a primeira hipótese que existir.
-      //
-      // Mesmo com o tiro rejeitado, as hipóteses seguem valendo: cada sigla
-      // já passou pelo consenso (ou vai crua como último recurso) e todas
-      // cabem em uma única consulta. O consenso rejeitou a leitura, não as
-      // hipóteses.
       const ranked: RankedCandidate[] = rankCandidates(
         [
           ...(parsed
@@ -962,8 +832,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           : null,
       );
     } finally {
-      // A foto só sobrevive em desenvolvimento com o painel aberto: é dela que
-      // saem o overlay de recorte e a captura para o corpus.
       if (!keepPhoto && currentPhoto) {
         deleteFileQuietly(currentPhoto.uri);
       }
@@ -1038,7 +906,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     );
   }
 
-  const activeCandidate = debugSnapshot?.parsedCandidate;
   const shotBannerMessage = scryfallError ?? shotError;
   const isShooting = shotState !== 'idle';
 
@@ -1083,45 +950,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const dismissShotBanner = () => {
     setShotError(null);
     setScryfallError(null);
-  };
-
-  const handleSaveCorpus = async () => {
-    const photoUri = debugSnapshot?.photoUri;
-
-    if (!photoUri) {
-      return;
-    }
-
-    setCorpusBusy(true);
-
-    try {
-      await saveCorpusEntry({ photoUri, truth: corpusTruth });
-      setCorpusTruth('');
-      setReplaySummary(null);
-      await refreshCorpusCount();
-    } catch (error) {
-      setShotError(
-        error instanceof Error ? error.message : t('scanner.corpusSaveFailed'),
-      );
-    } finally {
-      setCorpusBusy(false);
-    }
-  };
-
-  const handleReplayCorpus = async () => {
-    setCorpusBusy(true);
-
-    try {
-      setReplaySummary(
-        await replayCorpus({ width: windowWidth, height: windowHeight }),
-      );
-    } catch (error) {
-      setShotError(
-        error instanceof Error ? error.message : t('scanner.replayFailed'),
-      );
-    } finally {
-      setCorpusBusy(false);
-    }
   };
 
   const isCameraActive =
@@ -1189,7 +1017,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         style={[styles.focusRing, focusRingAnimatedStyle]}
       />
 
-      {/* Barra superior: voltar para a Home + toggle do painel de Debug OCR */}
       <View
         style={[styles.topBar, { top: insets.top + 12 }]}
         pointerEvents='box-none'
@@ -1221,7 +1048,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </Pressable>
       </View>
 
-      {/* Modo lista: indica para qual lista as próximas cartas serão adicionadas */}
       {activeList ? (
         <Animated.View
           style={[styles.listModeBar, { top: listModeHeaderTop }]}
@@ -1249,7 +1075,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </Animated.View>
       ) : null}
 
-      {/* Toast de carregamento ao buscar na Scryfall */}
       {isFetchingScryfall ? (
         <Animated.View
           style={[styles.fetchingToast, { top: statusToastTop }]}
@@ -1290,201 +1115,14 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </Animated.View>
       ) : null}
 
-      {/* Painel de Debug opcional (foto + recortes + OCR + parser) */}
       {showDebugPanel ? (
-        <View
-          style={[styles.debugPanel, { top: debugPanelTop }]}
-          pointerEvents='box-none'
-        >
-          <View style={styles.debugHeaderRow}>
-            <Text style={styles.debugBadge}>DEBUG OCR + PARSER</Text>
-            <Text style={styles.debugMeta}>
-              {debugSnapshot
-                ? t('scanner.debugCrops', {
-                    count: debugSnapshot.attempts.length,
-                    ms: debugSnapshot.totalMs,
-                  })
-                : t('scanner.waiting')}
-            </Text>
-          </View>
-
-          <View style={styles.debugBodyRow}>
-            {debugSnapshot?.photoUri ? (
-              <DebugPhotoOverlay snapshot={debugSnapshot} />
-            ) : debugSnapshot?.croppedUri ? (
-              <Image
-                source={{ uri: debugSnapshot.croppedUri }}
-                style={styles.cropPreview}
-                resizeMode='contain'
-              />
-            ) : (
-              <View style={[styles.cropPreview, styles.cropPlaceholder]}>
-                <Text style={styles.cropPlaceholderText}>
-                  {t('scanner.crop')}
-                </Text>
-              </View>
-            )}
-
-            <View style={styles.ocrTextBox}>
-              <Text style={styles.ocrLabel}>{t('scanner.rawOcr')}</Text>
-              <Text style={styles.ocrRawText} numberOfLines={3}>
-                {debugSnapshot?.errorMessage
-                  ? t('scanner.errorColon', {
-                      message: debugSnapshot.errorMessage,
-                    })
-                  : debugSnapshot?.rawText
-                    ? debugSnapshot.rawText.replace(/\s+/g, ' ')
-                    : t('scanner.noTextDetected')}
-              </Text>
-
-              <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                {t('scanner.titleLabel')}
-              </Text>
-              <Text style={styles.ocrRawText} numberOfLines={1}>
-                {debugSnapshot?.titleText ?? '—'}
-              </Text>
-
-              <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                {t('scanner.parser')}
-              </Text>
-              <Text
-                style={[
-                  styles.parsedValue,
-                  activeCandidate && styles.parsedValueConfirmed,
-                  !activeCandidate &&
-                    debugSnapshot?.rejectReason &&
-                    styles.parsedValueRejected,
-                ]}
-              >
-                {activeCandidate
-                  ? `set="${activeCandidate.setCode}" • number="${activeCandidate.collectorNumber}"${debugSnapshot?.parsedBy ? ` (${debugSnapshot.parsedBy})` : ''}`
-                  : debugSnapshot?.rejectReason
-                    ? t(`scanner.reject.${debugSnapshot.rejectReason}`)
-                    : t('scanner.waiting')}
-              </Text>
-
-              <Text style={[styles.ocrLabel, styles.parsedLabel]}>
-                {t('scanner.crops')}
-              </Text>
-              {debugSnapshot?.attempts.length ? (
-                debugSnapshot.attempts.map((attempt) => (
-                  <Text key={attempt.variantId} style={styles.debugAttemptText}>
-                    {`${attempt.variantId} · ${attempt.width}×${attempt.height} · prep ${attempt.prepMs}ms · ocr ${attempt.durationMs}ms · ${
-                      attempt.parsed
-                        ? `${attempt.parsed.setCode} ${attempt.parsed.collectorNumber}`
-                        : (attempt.rejectReason ?? '—')
-                    }`}
-                  </Text>
-                ))
-              ) : (
-                <Text style={styles.debugAttemptText}>—</Text>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.debugFooter}>
-            <Text style={styles.debugFooterText}>
-              {debugSnapshot
-                ? t('scanner.debugPhoto', {
-                    width: debugSnapshot.photoWidth,
-                    height: debugSnapshot.photoHeight,
-                    decodedWidth: debugSnapshot.decodedWidth,
-                    decodedHeight: debugSnapshot.decodedHeight,
-                  })
-                : '—'}
-            </Text>
-            <Text style={styles.debugFooterText}>
-              {debugSnapshot?.cropRect
-                ? t('scanner.debugCropRect', {
-                    width: debugSnapshot.cropRect.width,
-                    height: debugSnapshot.cropRect.height,
-                    x: debugSnapshot.cropRect.x,
-                    y: debugSnapshot.cropRect.y,
-                  })
-                : t('scanner.cropNone')}
-            </Text>
-            <Text style={styles.debugFooterText}>
-              {debugSnapshot
-                ? t('scanner.debugTimings', {
-                    capture: debugSnapshot.captureMs,
-                    decode: debugSnapshot.decodeMs,
-                    ocr: debugSnapshot.ocrMs,
-                  }) +
-                  ' · ' +
-                  t(
-                    debugSnapshot.focusLocked
-                      ? 'scanner.debugFocusLocked'
-                      : 'scanner.debugFocusAuto',
-                  ) +
-                  (debugSnapshot.blurScore !== null
-                    ? t('scanner.debugSharpness', {
-                        score: Math.round(debugSnapshot.blurScore),
-                      })
-                    : '') +
-                  (debugSnapshot.recaptured ? t('scanner.debugRecaptured') : '')
-                : '—'}
-            </Text>
-          </View>
-
-          {__DEV__ ? (
-            <View style={styles.corpusBox}>
-              <Text style={styles.ocrLabel}>
-                {t('scanner.corpusLabel', { count: corpusCount })}
-              </Text>
-              <View style={styles.corpusRow}>
-                <TextInput
-                  style={styles.corpusInput}
-                  value={corpusTruth}
-                  onChangeText={setCorpusTruth}
-                  placeholder='BLB 64'
-                  placeholderTextColor={colors.scannerMuted}
-                  autoCapitalize='characters'
-                  autoCorrect={false}
-                />
-                <Pressable
-                  style={[
-                    styles.corpusButton,
-                    (!debugSnapshot?.photoUri || corpusBusy) &&
-                      styles.corpusButtonDisabled,
-                  ]}
-                  onPress={() => void handleSaveCorpus()}
-                  disabled={!debugSnapshot?.photoUri || corpusBusy}
-                >
-                  <Text style={styles.corpusButtonText}>
-                    {t('scanner.corpusSave')}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={[
-                    styles.corpusButton,
-                    styles.corpusButtonSecondary,
-                    corpusBusy && styles.corpusButtonDisabled,
-                  ]}
-                  onPress={() => void handleReplayCorpus()}
-                  disabled={corpusBusy}
-                >
-                  <Text style={styles.corpusButtonText}>
-                    {corpusBusy ? '…' : t('scanner.corpusReplay')}
-                  </Text>
-                </Pressable>
-              </View>
-              {replaySummary ? (
-                <Text style={styles.corpusResult}>
-                  {t('scanner.corpusSummary', {
-                    exact: replaySummary.exact,
-                    total: replaySummary.total,
-                    wrong: replaySummary.wrong,
-                    empty: replaySummary.empty,
-                    error: replaySummary.error,
-                  })}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
+        <ScannerDebugPanel
+          top={debugPanelTop}
+          snapshot={debugSnapshot}
+          onError={setShotError}
+        />
       ) : null}
 
-      {/* Banner de falha da última foto / do lookup */}
       {shotBannerMessage && !sheetExpanded ? (
         <View style={[styles.shotBanner, { bottom: fallbackBannerBottom }]}>
           <Pressable
@@ -1533,7 +1171,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </View>
       ) : null}
 
-      {/* Controles inferiores */}
       <View style={[styles.bottomBar, { bottom: bottomBarBottom }]}>
         <View style={styles.controlColumn}>
           <Pressable
@@ -1593,7 +1230,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         </View>
       </View>
 
-      {/* Bottom Sheet com detalhes da carta e todos os preços disponíveis */}
       <CardResultSheet
         card={lastReadResult?.card ?? null}
         fromCache={lastReadResult?.fromCache ?? false}
@@ -1606,7 +1242,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         onSkipCard={handleSkipCard}
       />
 
-      {/* Modal de Fallback Manual */}
       {manualModalVisible ? (
         <ManualFallbackModal
           reasonMessage={scryfallError}
@@ -1831,161 +1466,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiMedium,
     fontSize: 14,
     color: colors.white,
-  },
-  debugPanel: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    backgroundColor: 'rgba(14, 21, 18, 0.94)',
-    borderRadius: radius.lg,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.scannerHairline,
-  },
-  debugHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  debugBadge: {
-    fontFamily: fonts.uiBold,
-    fontSize: 12,
-    letterSpacing: 0.6,
-    color: colors.brassBright,
-  },
-  debugMeta: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.scannerMuted,
-  },
-  debugBodyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  cropPreview: {
-    width: 72,
-    height: 100,
-    borderRadius: 10,
-    backgroundColor: '#000',
-    borderWidth: 1,
-    borderColor: colors.brassBright,
-  },
-  cropPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cropPlaceholderText: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.scannerMuted,
-  },
-  ocrTextBox: {
-    flex: 1,
-  },
-  ocrLabel: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.scannerMuted,
-  },
-  parsedLabel: {
-    marginTop: 4,
-  },
-  ocrRawText: {
-    color: '#E8E3D8',
-    fontSize: 12,
-    fontFamily: 'monospace',
-  },
-  parsedValue: {
-    color: colors.brassBright,
-    fontSize: 12,
-    fontFamily: 'monospace',
-  },
-  parsedValueConfirmed: {
-    color: colors.jadeLight,
-  },
-  parsedValueRejected: {
-    color: '#F0A18A',
-  },
-  debugFooter: {
-    marginTop: 8,
-    gap: 1,
-  },
-  debugFooterText: {
-    color: '#8C877C',
-    fontSize: 12,
-    lineHeight: 12,
-    fontFamily: 'monospace',
-  },
-  debugPhotoBox: {
-    width: DEBUG_PHOTO_BOX.width,
-    height: DEBUG_PHOTO_BOX.height,
-    borderRadius: 10,
-    backgroundColor: '#000',
-    borderWidth: 1,
-    borderColor: colors.brassBright,
-    overflow: 'hidden',
-  },
-  debugCropRect: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderColor: colors.jadeLight,
-  },
-  debugCropRectBase: {
-    borderColor: colors.brassBright,
-  },
-  debugAttemptText: {
-    color: '#E8E3D8',
-    fontSize: 12,
-    lineHeight: 12,
-    fontFamily: 'monospace',
-  },
-  corpusBox: {
-    marginTop: 8,
-    gap: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.scannerHairline,
-    paddingTop: 8,
-  },
-  corpusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  corpusInput: {
-    flex: 1,
-    minHeight: 34,
-    paddingHorizontal: 8,
-    borderRadius: 9,
-    backgroundColor: '#1A211D',
-    borderWidth: 1,
-    borderColor: colors.scannerHairline,
-    color: colors.white,
-    fontFamily: fonts.ui,
-    fontSize: 16,
-  },
-  corpusButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 9,
-    backgroundColor: colors.jade,
-  },
-  corpusButtonSecondary: {
-    backgroundColor: '#2A322D',
-  },
-  corpusButtonDisabled: {
-    opacity: 0.45,
-  },
-  corpusButtonText: {
-    fontFamily: fonts.uiBold,
-    fontSize: 12,
-    color: colors.white,
-  },
-  corpusResult: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.jadeLight,
   },
   shotBanner: {
     position: 'absolute',
