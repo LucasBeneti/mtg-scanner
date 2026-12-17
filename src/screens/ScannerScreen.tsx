@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -55,7 +56,7 @@ import {
   type ReplaySummary,
 } from '../services/scanCorpus';
 import { setCodeIndex } from '../services/setCodes';
-import { cardFrameRect, collectorBoxRect } from '../services/shotGeometry';
+import { cardFrameRect } from '../services/shotGeometry';
 import { describeError } from '../i18n/describeError';
 import {
   fonts,
@@ -87,7 +88,8 @@ import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
 
-const FOCUS_TIMEOUT_MS = 700;
+const FOCUS_RING_SIZE = 56;
+const FOCUS_RING_MS = 800;
 
 async function lookupCardByTitle(
   titleText: string,
@@ -130,7 +132,7 @@ function getLookupErrorKind(
   return 'http_error';
 }
 
-type ShotState = 'idle' | 'focusing' | 'capturing' | 'reading';
+type ShotState = 'idle' | 'capturing' | 'reading';
 
 interface CapturedPhoto {
   uri: string;
@@ -153,7 +155,8 @@ interface ShotDebugSnapshot {
   decodedWidth: number;
   decodedHeight: number;
   cropRect: Rect | null;
-  focusMs: number;
+  /** A foto foi tirada com o foco travado por um toque do usuário. */
+  focusLocked: boolean;
   captureMs: number;
   decodeMs: number;
   ocrMs: number;
@@ -166,27 +169,6 @@ interface ShotDebugSnapshot {
   blurScore: number | null;
   recaptured: boolean;
   errorMessage?: string;
-}
-
-/**
- * Envolve uma promise com timeout: o foco nunca pode deixar o botão preso.
- * A promise original continua rodando, mas seu resultado é ignorado.
- */
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
-
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
 }
 
 interface ExistingItemsState {
@@ -275,10 +257,12 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   });
 
   const photoOutput = usePhotoOutput({
-    // Foto única: vale usar a resolução cheia e priorizar qualidade.
+    // 'balanced' evita a sequência 3A de pré-captura do CameraX
+    // (CAPTURE_MODE_MAXIMIZE_QUALITY), que refocava na hora do disparo.
+    // O decode já reduz para 2600 px, então 0,95 é indistinguível do 1.0.
     targetResolution: CommonResolutions.UHD_4_3,
-    quality: 1,
-    qualityPrioritization: 'quality',
+    quality: 0.95,
+    qualityPrioritization: 'balanced',
   });
 
   const cameraRef = useRef<CameraRef>(null);
@@ -318,12 +302,28 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     null,
   );
   const [addedToast, setAddedToast] = useState<AddedToastState | null>(null);
+  const [focusRing, setFocusRing] = useState<{
+    x: number;
+    y: number;
+    key: number;
+  } | null>(null);
 
   const haptics = useHaptics();
 
   const lastCropUriRef = useRef<string | null>(null);
   const lastPhotoUriRef = useRef<string | null>(null);
   const shotInFlightRef = useRef(false);
+  const focusRingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusLockedRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      if (focusRingTimerRef.current) {
+        clearTimeout(focusRingTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const {
     recordScanAttempt,
@@ -734,6 +734,74 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     !sheetExpanded &&
     !manualModalVisible;
 
+  const canTapFocus =
+    isScreenFocused &&
+    isCameraStarted &&
+    isCameraConfigured &&
+    !sheetExpanded &&
+    !manualModalVisible;
+
+  /**
+   * Toque na pré-visualização = trava de foco do usuário: o foco desloca para
+   * o ponto tocado e fica travado ali (`adaptiveness: 'locked'`,
+   * `autoResetAfter: null`) até o próximo toque. Só AF é medido — exposição e
+   * balanço de branco continuam adaptando. O disparo nunca chama isto.
+   */
+  const focusAtPoint = useCallback(
+    async (point: { x: number; y: number }) => {
+      if (!isCameraStarted || !isCameraConfigured) {
+        return;
+      }
+
+      const wasLocked = focusLockedRef.current;
+      focusLockedRef.current = true;
+
+      try {
+        await cameraRef.current?.focusTo(point, {
+          responsiveness: 'snappy',
+          adaptiveness: 'locked',
+          autoResetAfter: null,
+          modes: ['AF'],
+        });
+      } catch {
+        // Câmera não pronta ou metering AF não suportado: segue com o foco atual.
+        focusLockedRef.current = wasLocked;
+      }
+    },
+    [isCameraConfigured, isCameraStarted],
+  );
+
+  const showFocusRing = useCallback((point: { x: number; y: number }) => {
+    if (focusRingTimerRef.current) {
+      clearTimeout(focusRingTimerRef.current);
+    }
+
+    setFocusRing({ ...point, key: Date.now() });
+    focusRingTimerRef.current = setTimeout(() => {
+      setFocusRing(null);
+      focusRingTimerRef.current = null;
+    }, FOCUS_RING_MS);
+  }, []);
+
+  const handleFocusTap = useCallback(
+    (event: GestureResponderEvent) => {
+      const { locationX, locationY } = event.nativeEvent;
+
+      if (!Number.isFinite(locationX) || !Number.isFinite(locationY)) {
+        return;
+      }
+
+      const point = {
+        x: Math.min(Math.max(locationX, 0), windowWidth),
+        y: Math.min(Math.max(locationY, 0), windowHeight),
+      };
+
+      showFocusRing(point);
+      void focusAtPoint(point);
+    },
+    [focusAtPoint, showFocusRing, windowHeight, windowWidth],
+  );
+
   const readCardOnce = useCallback(async () => {
     if (shotInFlightRef.current || !canShoot) {
       return;
@@ -742,10 +810,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     shotInFlightRef.current = true;
     setShotError(null);
     setScryfallError(null);
-    setShotState('focusing');
     const startedAt = Date.now();
     const keepPhoto = __DEV__ && showDebugPanel;
-    let focusMs = 0;
     let captureMs = 0;
     let blurScore: number | null = null;
     let recaptured = false;
@@ -783,26 +849,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     };
 
     try {
-      // 1. Foca no rodapé e espera o foco assentar (com timeout de segurança).
-      const frame = cardFrameRect({ width: windowWidth, height: windowHeight });
-      const box = collectorBoxRect(frame);
-      const focusStartedAt = Date.now();
-
-      await withTimeout(
-        cameraRef.current?.focusTo(
-          { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-          {
-            responsiveness: 'snappy',
-            adaptiveness: 'locked',
-            autoResetAfter: null,
-          },
-        ) ?? Promise.resolve(),
-        FOCUS_TIMEOUT_MS,
-      ).catch(() => undefined);
-
-      focusMs = Date.now() - focusStartedAt;
-
-      // 2. Uma foto: todos os recortes derivam dela.
+      // O disparo nunca mexe no foco: a foto sai com o foco atual (AF contínuo
+      // padrão ou a trava definida pelo toque do usuário). Uma foto: todos os
+      // recortes derivam dela.
       currentPhoto = await capturePhoto();
       readResult = await readPhoto(currentPhoto);
 
@@ -865,7 +914,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       track('scan shot', {
         result: accepted ? 'parsed' : 'rejected',
         reject_reason: accepted ? null : failureReason,
-        focus_ms: focusMs,
+        focus_locked: focusLockedRef.current,
         capture_ms: captureMs,
         ocr_ms: readResult.ocrMs,
         total_ms: totalMs,
@@ -885,7 +934,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         decodedWidth: readResult.decodedWidth,
         decodedHeight: readResult.decodedHeight,
         cropRect: readResult.cropRect,
-        focusMs,
+        focusLocked: focusLockedRef.current,
         captureMs,
         decodeMs: readResult.decodeMs,
         ocrMs: readResult.ocrMs,
@@ -975,7 +1024,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       track('scan shot', {
         result: 'error',
         reject_reason: null,
-        focus_ms: focusMs,
+        focus_locked: focusLockedRef.current,
         capture_ms: captureMs,
         ocr_ms: 0,
         total_ms: totalMs,
@@ -1200,7 +1249,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             : undefined
         }
         outputs={[photoOutput]}
-        enableNativeTapToFocusGesture={true}
         onConfigured={() => {
           setIsCameraConfigured(true);
           void photoOutput
@@ -1216,6 +1264,27 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       />
 
       <CameraOverlay frame={cardFrame} />
+
+      {canTapFocus ? (
+        <View
+          style={styles.focusTapLayer}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={handleFocusTap}
+        />
+      ) : null}
+
+      {focusRing ? (
+        <View
+          pointerEvents='none'
+          style={[
+            styles.focusRing,
+            {
+              left: focusRing.x - FOCUS_RING_SIZE / 2,
+              top: focusRing.y - FOCUS_RING_SIZE / 2,
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Barra superior: voltar para a Home + toggle do painel de Debug OCR */}
       <View
@@ -1434,11 +1503,16 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             <Text style={styles.debugFooterText}>
               {debugSnapshot
                 ? t('scanner.debugTimings', {
-                    focus: debugSnapshot.focusMs,
                     capture: debugSnapshot.captureMs,
                     decode: debugSnapshot.decodeMs,
                     ocr: debugSnapshot.ocrMs,
                   }) +
+                  ' · ' +
+                  t(
+                    debugSnapshot.focusLocked
+                      ? 'scanner.debugFocusLocked'
+                      : 'scanner.debugFocusAuto',
+                  ) +
                   (debugSnapshot.blurScore !== null
                     ? t('scanner.debugSharpness', {
                         score: Math.round(debugSnapshot.blurScore),
@@ -1651,6 +1725,22 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.sumi,
+  },
+  focusTapLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  focusRing: {
+    position: 'absolute',
+    width: FOCUS_RING_SIZE,
+    height: FOCUS_RING_SIZE,
+    borderRadius: FOCUS_RING_SIZE / 2,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   permissionContainer: {
     flex: 1,

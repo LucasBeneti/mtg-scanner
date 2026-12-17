@@ -41,8 +41,12 @@ A regra que aceita o resultado de um Scan. Uma âncora estrita (`SET • IDIOMA`
 _Avoid_: match, detecção, voto
 
 **Collector window**:
-A região da Printing, no canto inferior esquerdo impresso, onde ficam o Set, o Collector number e o código de idioma. É a mesma região desenhada como guia amarelo, o ponto de foco da câmera e a base de todos os recortes do OCR.
+A região da Printing, no canto inferior esquerdo impresso, onde ficam o Set, o Collector number e o código de idioma. É a mesma região desenhada como guia amarelo e a base de todos os recortes do OCR.
 _Avoid_: caixa amarela, recorte, sub-caixa
+
+**User focus lock**:
+A trava de foco definida pelo usuário ao tocar na pré-visualização: o foco da câmera desloca para o ponto tocado e fica travado ali (só AF; exposição e balanço de branco continuam automáticos) até o próximo toque. O disparo do Scan nunca altera o foco; sem trava, a câmera usa o AF contínuo padrão.
+_Avoid_: autofoco do app, foco automático
 
 **List**:
 Um agrupamento nomeado de cartas que o usuário possui. Listas são independentes e podem se sobrepor.

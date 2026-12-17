@@ -75,7 +75,7 @@ export interface AnalyticsEvents {
       | 'unconfirmed'
       | 'unknown_set'
       | null;
-    focus_ms: number;
+    focus_locked: boolean;
     capture_ms: number;
     ocr_ms: number;
     total_ms: number;

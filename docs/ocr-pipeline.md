@@ -37,6 +37,21 @@ foto (UHD 4:3)
                       └─ ocrLadder.evaluateAttempts   (aceitar / continuar / rejeitar)
 ```
 
+### Foco da câmera
+
+- O disparo do Scan **nunca mexe no foco** (nem em exposição): a foto sai com
+  o estado atual da câmera. Sem toque, vale o AF contínuo padrão.
+- Tocar na pré-visualização cria uma **User focus lock**
+  (`focusTo(point, { adaptiveness: 'locked', autoResetAfter: null, modes: ['AF'] })`):
+  o foco trava no ponto tocado até o próximo toque, sem re-medir AE/AWB. Um
+  anel transitório (~800 ms) confirma o toque; o gesto nativo de toque para
+  focar fica desligado.
+- A captura usa `qualityPrioritization: 'balanced'` (evita a sequência 3A de
+  pré-captura do CameraX) e `quality: 0.95` — o decode reduz para 2600 px de
+  qualquer forma.
+- O painel de debug mostra `focus locked` / `focus auto`, e o evento
+  `scan shot` registra `focus_locked`.
+
 ### Regras de parada (`src/services/ocrLadder.ts`)
 
 - **Âncora estrita** (`SET • IDIOMA` na linha inteira) aceita na hora.
@@ -173,7 +188,7 @@ Possíveis correções (não implementadas, anotadas para quando doer):
 2. `rankCandidates` ordena até 6 hipóteses (leitura exata, sigla corrigida,
    demais leituras).
 3. `fetchFirstExistingCandidate` manda todas em **uma** `POST
-   /cards/collection` e escolhe a primeira que existir **cujo nome bata com o
+/cards/collection` e escolhe a primeira que existir **cujo nome bata com o
    título lido**. Uma letra errada deixa de custar uma requisição e de virar
    "carta não encontrada".
 4. Tiro rejeitado (consenso sem vencedor) ainda leva **uma** consulta de
