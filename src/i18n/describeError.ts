@@ -1,15 +1,9 @@
 import { ListNotFoundError } from '../services/listsRepository';
-import { ScryfallError } from '../services/scryfall';
+import type { CardRef, LookupProblem } from '../services/scanResolution';
 import { InvalidPriceOverrideError } from '../utils/priceOverride';
 import { InvalidListNameError } from '../utils/listName';
 import type { Translate } from './useAppT';
 
-/**
- * Converte um erro da camada de serviços/utils em mensagem pronta para
- * exibição. Erros conhecidos viram a chave certa (com parâmetros); qualquer
- * outra coisa cai na chave de fallback da tela. O `error.message` em inglês
- * é apenas para logs — nunca renderizado.
- */
 export function describeError(
   error: unknown,
   t: Translate,
@@ -38,23 +32,34 @@ export function describeError(
     }
   }
 
-  if (error instanceof ScryfallError) {
-    switch (error.code) {
-      case 'NOT_FOUND':
-        return t('errors.cardNotFound', {
-          set: error.params.set,
-          number: error.params.number,
-        });
-      case 'RATE_LIMITED':
-        return t('errors.rateLimited');
-      case 'HTTP':
-        return t('errors.scryfallHttp', { status: error.params.status });
-    }
-  }
-
   if (error instanceof ListNotFoundError) {
     return t('scanner.listNotFound');
   }
 
   return t(fallbackKey);
+}
+
+export interface LookupFailureLike {
+  problem: LookupProblem;
+  httpStatus: number | null;
+  reading: CardRef | null;
+}
+
+export function describeLookupFailure(
+  failure: LookupFailureLike,
+  t: Translate,
+): string {
+  switch (failure.problem) {
+    case 'not_found':
+      return t('errors.cardNotFound', {
+        set: failure.reading?.setCode.toUpperCase() ?? '',
+        number: failure.reading?.collectorNumber ?? '',
+      });
+    case 'rate_limited':
+      return t('errors.rateLimited');
+    case 'http_error':
+      return t('errors.scryfallHttp', { status: failure.httpStatus ?? 0 });
+    case 'network':
+      return t('errors.network');
+  }
 }

@@ -36,7 +36,6 @@ import { track } from '../services/analytics';
 import { durations } from '../theme/motion';
 import { normalizeCollectorNumber } from '../services/collectorParser';
 import {
-  pickRescueCandidate,
   rankCandidates,
   type RankedCandidate,
 } from '../services/candidateRanking';
@@ -55,9 +54,15 @@ import {
   saveCorpusEntry,
   type ReplaySummary,
 } from '../services/scanCorpus';
+import { resolveScan } from '../services/scanResolver';
+import type {
+  CardRef,
+  Resolution,
+  ScanRequest,
+} from '../services/scanResolution';
 import { setCodeIndex } from '../services/setCodes';
 import { cardFrameRect } from '../services/shotGeometry';
-import { describeError } from '../i18n/describeError';
+import { describeLookupFailure } from '../i18n/describeError';
 import {
   fonts,
   radius,
@@ -71,19 +76,8 @@ import {
   ListNotFoundError,
   touchListAccess,
 } from '../services/listsRepository';
-import {
-  fetchCardByNameInSet,
-  fetchCardBySetAndNumber,
-  fetchFirstExistingCandidate,
-  type CandidateLookupResult,
-  type CardCandidateRef,
-  type FetchCardResult,
-  ScryfallError,
-} from '../services/scryfall';
-import { getCardNameMatcher } from '../services/cardNameCatalog';
-import { CATALOG_MATCH_THRESHOLD } from '../services/cardTitle';
 import type { Rect } from '../types/geometry';
-import type { ParsedCollectorInfo } from '../types/card';
+import type { ParsedCollectorInfo, ScryfallCard } from '../types/card';
 import type { CardFinish, CardList } from '../types/list';
 import { getAvailableFinishes } from '../utils/cardSnapshot';
 import { getUsdPriceCentsForFinish } from '../utils/money';
@@ -91,45 +85,15 @@ import { getUsdPriceCentsForFinish } from '../utils/money';
 const FOCUS_RING_SIZE = 56;
 const FOCUS_RING_MS = 800;
 
-async function lookupCardByTitle(
-  titleText: string,
-  setCode: string,
-): Promise<FetchCardResult | null> {
-  const normalizedSet = setCode.trim().toLowerCase();
-
-  if (!setCodeIndex.isKnown(normalizedSet)) {
-    return null;
-  }
-
-  const match = getCardNameMatcher().find(titleText);
-
-  if (!match || match.similarity < CATALOG_MATCH_THRESHOLD) {
-    return null;
-  }
-
-  try {
-    return await fetchCardByNameInSet(match.name, normalizedSet);
-  } catch {
-    return null;
-  }
+function formatReading(reading: CardRef | null): string | null {
+  return reading
+    ? `${reading.setCode.toUpperCase()} ${reading.collectorNumber}`
+    : null;
 }
 
-function getLookupErrorKind(
-  error: unknown,
-): 'not_found' | 'rate_limited' | 'network' | 'http_error' {
-  if (!(error instanceof ScryfallError)) {
-    return 'network';
-  }
-
-  if (error.status === 404) {
-    return 'not_found';
-  }
-
-  if (error.status === 429) {
-    return 'rate_limited';
-  }
-
-  return 'http_error';
+interface ResolvedCardResult {
+  card: ScryfallCard;
+  fromCache: boolean;
 }
 
 type ShotState = 'idle' | 'capturing' | 'reading';
@@ -283,9 +247,8 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     useState<ParsedCollectorInfo | null>(null);
 
   const [isFetchingScryfall, setIsFetchingScryfall] = useState(false);
-  const [lastReadResult, setLastReadResult] = useState<FetchCardResult | null>(
-    null,
-  );
+  const [lastReadResult, setLastReadResult] =
+    useState<ResolvedCardResult | null>(null);
   const [scryfallError, setScryfallError] = useState<string | null>(null);
   const [manualModalVisible, setManualModalVisible] = useState(false);
   const [manualPrefill, setManualPrefill] = useState<string | null>(null);
@@ -493,95 +456,29 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     return () => clearTimeout(timer);
   }, [addedToast]);
 
-  const lookupCardInScryfall = useCallback(
-    async (
-      parsed: ParsedCollectorInfo,
-      source: 'auto' | 'manual',
-      ranked: RankedCandidate[] = [],
-      onMiss?: () => void,
-      titleText: string | null = null,
+  const applyResolution = useCallback(
+    (
+      outcome: Resolution,
+      meta: {
+        source: 'auto' | 'manual';
+        rescued: boolean;
+        rejectReason?: ShotFailureReason;
+      },
+      startedAt: number,
     ) => {
-      const startedAt = Date.now();
+      if (outcome.status === 'found') {
+        const card = outcome.card;
 
-      setAddedToast(null);
-      setIsFetchingScryfall(true);
-      setScryfallError(null);
-
-      const candidates: CardCandidateRef[] =
-        ranked.length > 0
-          ? ranked.map(({ setCode, collectorNumber }) => ({
-              setCode,
-              collectorNumber,
-            }))
-          : [
-              {
-                setCode: parsed.setCode,
-                collectorNumber: parsed.collectorNumber,
-              },
-            ];
-
-      const title = titleText?.trim() || null;
-      let candidateRank: number | null = null;
-      let titleFallback = false;
-
-      try {
-        // No fluxo automático todas as hipóteses vão em uma única requisição:
-        // uma letra errada no rodapé deixa de virar "carta não encontrada".
-        const hit =
-          source === 'auto'
-            ? await fetchFirstExistingCandidate(candidates, {
-                titleText: title,
-              })
-            : null;
-
-        let resolved: FetchCardResult | null = null;
-        let usedHit: CandidateLookupResult | null = null;
-
-        if (hit && !hit.titleMismatch) {
-          resolved = hit;
-          usedHit = hit;
-        }
-
-        if (!resolved && source === 'auto' && title) {
-          // O título desmente as hipóteses do rodapé (ou nada existiu):
-          // busca pelo nome canônico dentro da edição lida antes de aceitar o
-          // número errado (ex.: "HOB 14" x "Thorin, Mountain-king").
-          const named = await lookupCardByTitle(
-            title,
-            hit?.card.set ?? parsed.setCode,
-          );
-
-          if (named) {
-            resolved = named;
-            titleFallback = true;
-          }
-        }
-
-        if (!resolved && hit) {
-          resolved = hit;
-          usedHit = hit;
-        }
-
-        if (!resolved) {
-          resolved = await fetchCardBySetAndNumber(
-            parsed.setCode,
-            parsed.collectorNumber,
-          );
-        }
-
-        const card = resolved.card;
-        candidateRank = usedHit ? usedHit.candidateIndex + 1 : null;
-
-        setLastReadResult(resolved);
+        setLastReadResult({ card, fromCache: outcome.fromCache });
         setSheetExpanded(true);
         setManualPrefill(null);
 
         recordLookupSucceeded();
         track('scan lookup succeeded', {
-          source,
-          rescued: Boolean(onMiss),
-          title_fallback: titleFallback,
-          from_cache: resolved.fromCache,
+          source: meta.source,
+          rescued: meta.rescued,
+          title_fallback: outcome.titleFallback,
+          from_cache: outcome.fromCache,
           latency_ms: Date.now() - startedAt,
           set_code: card.set,
           collector_number: card.collector_number,
@@ -589,52 +486,77 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             card.prices.usd || card.prices.usd_foil || card.prices.usd_etched,
           ),
           finish_count: getAvailableFinishes(card).length,
-          candidate_rank: candidateRank,
-          candidates_tried: candidates.length,
-          set_repaired: usedHit
-            ? usedHit.candidate.setCode !== parsed.setCode
-            : false,
+          candidate_rank: outcome.candidateRank,
+          candidates_tried: outcome.candidatesTried,
+          set_repaired: outcome.setRepaired,
         });
         track('card sheet expanded', {
-          source,
-          from_cache: resolved.fromCache,
+          source: meta.source,
+          from_cache: outcome.fromCache,
         });
-      } catch (err) {
-        const httpStatus =
-          err instanceof ScryfallError ? (err.status ?? null) : null;
+        return;
+      }
 
+      if (outcome.attempted) {
         recordLookupFailed();
         track('scan lookup failed', {
-          source,
-          rescued: Boolean(onMiss),
-          title_fallback: titleFallback,
-          error_kind: getLookupErrorKind(err),
-          http_status: httpStatus,
+          source: meta.source,
+          rescued: meta.rescued,
+          title_fallback: outcome.titleFallback,
+          error_kind: outcome.problem,
+          http_status: outcome.httpStatus,
           latency_ms: Date.now() - startedAt,
-          set_code: parsed.setCode,
-          collector_number: parsed.collectorNumber,
-          candidate_rank: candidateRank,
+          set_code: outcome.reading?.setCode ?? '',
+          collector_number: outcome.reading?.collectorNumber ?? '',
+          candidate_rank: outcome.candidateRank,
         });
+      }
 
-        onMiss?.();
+      setManualPrefill(formatReading(outcome.reading));
 
-        if (err instanceof ScryfallError) {
-          setScryfallError(describeError(err, t, 'errors.scryfallHttp'));
+      if (meta.rescued) {
+        if (outcome.problem === 'not_found') {
+          setScryfallError(null);
+          setShotError(
+            t('scanner.readFailed', {
+              hint: t(`scanner.hint.${meta.rejectReason ?? 'no_anchor'}`),
+            }),
+          );
         } else {
-          setScryfallError(t('errors.network'));
+          setScryfallError(describeLookupFailure(outcome, t));
         }
+        return;
+      }
 
-        const top = candidates[0];
-        setManualPrefill(
-          top
-            ? `${top.setCode.toUpperCase()} ${top.collectorNumber}`
-            : `${parsed.setCode.toUpperCase()} ${parsed.collectorNumber}`,
-        );
+      setScryfallError(describeLookupFailure(outcome, t));
+    },
+    [recordLookupFailed, recordLookupSucceeded, t],
+  );
+
+  const lookupCard = useCallback(
+    async (
+      request: ScanRequest,
+      meta: {
+        source: 'auto' | 'manual';
+        rescued: boolean;
+        rejectReason?: ShotFailureReason;
+      },
+    ) => {
+      const startedAt = Date.now();
+
+      setAddedToast(null);
+      setIsFetchingScryfall(true);
+      setScryfallError(null);
+
+      try {
+        const outcome = await resolveScan(request);
+
+        applyResolution(outcome, meta, startedAt);
       } finally {
         setIsFetchingScryfall(false);
       }
     },
-    [recordLookupFailed, recordLookupSucceeded, t],
+    [applyResolution],
   );
 
   const handleAddToList = useCallback(
@@ -950,50 +872,24 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       if (!accepted) {
         const reason = failureReason ?? 'no_anchor';
 
-        // Última rede: o consenso rejeitou a leitura, mas pode existir uma
-        // hipótese real entre os candidatos (ex.: recortes que leram texto de
-        // regra e um que leu o rodapé). Só resgata quando as hipóteses que são
-        // edições reais apontam para uma única impressão — discordância de
-        // verdade continua sendo "não consegui". Uma consulta só; sem card, o
-        // erro do tiro aparece com a dica do motivo.
-        const rescue = pickRescueCandidate(ranked);
+        setShotError(null);
+        setManualPrefill(null);
 
-        if (rescue) {
-          const top = rescue;
-
-          setShotError(null);
-
-          void lookupCardInScryfall(
-            {
-              setCode: top.setCode,
-              collectorNumber: top.collectorNumber,
-              rawMatch: `${top.rawSetCode.toUpperCase()} • ${top.collectorNumber}`,
-            },
-            'auto',
-            ranked,
-            () => {
-              setScryfallError(null);
-              setShotError(
-                t('scanner.readFailed', {
-                  hint: t(`scanner.hint.${reason}`),
-                }),
-              );
-            },
-            readResult.titleText,
-          );
-
-          return;
-        }
-
-        setShotError(
-          t('scanner.readFailed', { hint: t(`scanner.hint.${reason}`) }),
+        void lookupCard(
+          {
+            kind: 'scan',
+            confirmed: false,
+            reading: parsed
+              ? {
+                  setCode: parsed.setCode,
+                  collectorNumber: parsed.collectorNumber,
+                }
+              : null,
+            hypotheses: ranked,
+            titleText: readResult.titleText,
+          },
+          { source: 'auto', rescued: true, rejectReason: reason },
         );
-
-        if (parsed) {
-          setManualPrefill(
-            `${parsed.setCode.toUpperCase()} ${parsed.collectorNumber}`,
-          );
-        }
 
         return;
       }
@@ -1009,12 +905,18 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         },
         torchOn,
       );
-      void lookupCardInScryfall(
-        accepted,
-        'auto',
-        ranked,
-        undefined,
-        readResult.titleText,
+      void lookupCard(
+        {
+          kind: 'scan',
+          confirmed: true,
+          reading: {
+            setCode: accepted.setCode,
+            collectorNumber: accepted.collectorNumber,
+          },
+          hypotheses: ranked,
+          titleText: readResult.titleText,
+        },
+        { source: 'auto', rescued: false },
       );
     } catch (err) {
       const totalMs = Date.now() - startedAt;
@@ -1058,7 +960,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     }
   }, [
     canShoot,
-    lookupCardInScryfall,
+    lookupCard,
     photoOutput,
     recordCodeDetected,
     recordOcrError,
@@ -1713,7 +1615,16 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             setManualModalVisible(false);
             setConfirmedCardInfo(parsed);
             recordManualEntry();
-            void lookupCardInScryfall(parsed, 'manual');
+            void lookupCard(
+              {
+                kind: 'manual',
+                reading: {
+                  setCode: parsed.setCode,
+                  collectorNumber: parsed.collectorNumber,
+                },
+              },
+              { source: 'manual', rescued: false },
+            );
           }}
         />
       ) : null}
