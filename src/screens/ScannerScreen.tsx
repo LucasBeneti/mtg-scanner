@@ -15,7 +15,15 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Camera,
   CommonResolutions,
@@ -84,6 +92,10 @@ import { getUsdPriceCentsForFinish } from '../utils/money';
 
 const FOCUS_RING_SIZE = 56;
 const FOCUS_RING_MS = 800;
+const FOCUS_RING_FADE_IN_MS = 120;
+const FOCUS_RING_FADE_OUT_MS = 220;
+const FOCUS_RING_HOLD_MS =
+  FOCUS_RING_MS - FOCUS_RING_FADE_IN_MS - FOCUS_RING_FADE_OUT_MS;
 
 function formatReading(reading: CardRef | null): string | null {
   return reading
@@ -265,28 +277,27 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     null,
   );
   const [addedToast, setAddedToast] = useState<AddedToastState | null>(null);
-  const [focusRing, setFocusRing] = useState<{
-    x: number;
-    y: number;
-    key: number;
-  } | null>(null);
 
   const haptics = useHaptics();
 
   const lastCropUriRef = useRef<string | null>(null);
   const lastPhotoUriRef = useRef<string | null>(null);
   const shotInFlightRef = useRef(false);
-  const focusRingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusLockedRef = useRef(false);
 
-  useEffect(
-    () => () => {
-      if (focusRingTimerRef.current) {
-        clearTimeout(focusRingTimerRef.current);
-      }
-    },
-    [],
-  );
+  const focusRingX = useSharedValue(0);
+  const focusRingY = useSharedValue(0);
+  const focusRingOpacity = useSharedValue(0);
+  const focusRingScale = useSharedValue(1);
+
+  const focusRingAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: focusRingOpacity.get(),
+    transform: [
+      { translateX: focusRingX.get() - FOCUS_RING_SIZE / 2 },
+      { translateY: focusRingY.get() - FOCUS_RING_SIZE / 2 },
+      { scale: focusRingScale.get() },
+    ],
+  }));
 
   const {
     recordScanAttempt,
@@ -663,12 +674,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     !sheetExpanded &&
     !manualModalVisible;
 
-  /**
-   * Toque na pré-visualização = trava de foco do usuário: o foco desloca para
-   * o ponto tocado e fica travado ali (`adaptiveness: 'locked'`,
-   * `autoResetAfter: null`) até o próximo toque. Só AF é medido — exposição e
-   * balanço de branco continuam adaptando. O disparo nunca chama isto.
-   */
   const focusAtPoint = useCallback(
     async (point: { x: number; y: number }) => {
       if (!isCameraStarted || !isCameraConfigured) {
@@ -693,17 +698,25 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     [isCameraConfigured, isCameraStarted],
   );
 
-  const showFocusRing = useCallback((point: { x: number; y: number }) => {
-    if (focusRingTimerRef.current) {
-      clearTimeout(focusRingTimerRef.current);
-    }
-
-    setFocusRing({ ...point, key: Date.now() });
-    focusRingTimerRef.current = setTimeout(() => {
-      setFocusRing(null);
-      focusRingTimerRef.current = null;
-    }, FOCUS_RING_MS);
-  }, []);
+  const showFocusRing = useCallback(
+    (point: { x: number; y: number }) => {
+      focusRingX.set(point.x);
+      focusRingY.set(point.y);
+      focusRingOpacity.set(0);
+      focusRingOpacity.set(
+        withSequence(
+          withTiming(1, { duration: FOCUS_RING_FADE_IN_MS }),
+          withDelay(
+            FOCUS_RING_HOLD_MS,
+            withTiming(0, { duration: FOCUS_RING_FADE_OUT_MS }),
+          ),
+        ),
+      );
+      focusRingScale.set(1.25);
+      focusRingScale.set(withTiming(1, { duration: FOCUS_RING_FADE_IN_MS }));
+    },
+    [focusRingOpacity, focusRingScale, focusRingX, focusRingY],
+  );
 
   const handleFocusTap = useCallback(
     (event: GestureResponderEvent) => {
@@ -1144,7 +1157,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
         device='back'
         isActive={isCameraActive}
         torchMode={
-          isCameraStarted && (torchOn || hasToggledTorch)
+          isCameraStarted && hasToggledTorch
             ? torchOn
               ? 'on'
               : 'off'
@@ -1168,25 +1181,13 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       <CameraOverlay frame={cardFrame} />
 
       {canTapFocus ? (
-        <View
-          style={styles.focusTapLayer}
-          onStartShouldSetResponder={() => true}
-          onResponderRelease={handleFocusTap}
-        />
+        <Pressable style={styles.focusTapLayer} onPress={handleFocusTap} />
       ) : null}
 
-      {focusRing ? (
-        <View
-          pointerEvents='none'
-          style={[
-            styles.focusRing,
-            {
-              left: focusRing.x - FOCUS_RING_SIZE / 2,
-              top: focusRing.y - FOCUS_RING_SIZE / 2,
-            },
-          ]}
-        />
-      ) : null}
+      <Animated.View
+        pointerEvents='none'
+        style={[styles.focusRing, focusRingAnimatedStyle]}
+      />
 
       {/* Barra superior: voltar para a Home + toggle do painel de Debug OCR */}
       <View
@@ -1646,6 +1647,8 @@ const styles = StyleSheet.create({
   },
   focusRing: {
     position: 'absolute',
+    top: 0,
+    left: 0,
     width: FOCUS_RING_SIZE,
     height: FOCUS_RING_SIZE,
     borderRadius: FOCUS_RING_SIZE / 2,

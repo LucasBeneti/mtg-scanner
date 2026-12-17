@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -43,31 +44,33 @@ export function PressableScale({
   children,
   ...rest
 }: PressableScaleProps) {
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(1);
+  // Estado (0 = solto, 1 = pressionado); escala e opacidade são derivadas.
+  const pressed = useSharedValue(0);
 
   const handlePressIn = useCallback(
     (event: GestureResponderEvent) => {
-      scale.set(withSpring(pressedScale, pressSpring));
-      opacity.set(withSpring(pressedOpacity, pressSpring));
+      pressed.set(withSpring(1, pressSpring));
       onPressIn?.(event);
     },
-    [onPressIn, opacity, pressedOpacity, pressedScale, scale],
+    [onPressIn, pressed],
   );
 
   const handlePressOut = useCallback(
     (event: GestureResponderEvent) => {
-      scale.set(withSpring(1, pressSpring));
-      opacity.set(withSpring(1, pressSpring));
+      pressed.set(withSpring(0, pressSpring));
       onPressOut?.(event);
     },
-    [onPressOut, opacity, scale],
+    [onPressOut, pressed],
   );
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-    opacity: opacity.get(),
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = pressed.get();
+
+    return {
+      transform: [{ scale: interpolate(progress, [0, 1], [1, pressedScale]) }],
+      opacity: interpolate(progress, [0, 1], [1, pressedOpacity]),
+    };
+  });
 
   return (
     <Pressable
