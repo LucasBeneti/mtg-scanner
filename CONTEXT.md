@@ -1,85 +1,85 @@
 # MTG Scanner
 
-Contexto do app que identifica impressões de cartas de Magic: The Gathering pela câmera e exibe preços.
+Context for the app that identifies Magic: The Gathering card printings from the camera and shows their prices.
 
 ## Language
 
 **Card**:
-O objeto abstrato de Magic (nome, texto oracle, tipo), independente de edição e acabamento.
-_Avoid_: carta genérica
+The abstract Magic object (name, oracle text, type), independent of set and finish.
+_Avoid_: generic card
 
 **Printing**:
-Uma edição específica de um Card, identificada por Set + Collector number. É o que tem preço e imagem próprios.
-_Avoid_: versão, variante
+A specific edition of a Card, identified by Set + Collector number. It is what has its own price and image.
+_Avoid_: version, variant
 
 **Set**:
-A coleção editorial à qual uma Printing pertence (ex.: FDN, BLB).
-_Avoid_: edição, coleção
+The editorial collection a Printing belongs to (e.g., FDN, BLB).
+_Avoid_: edition, collection
 
 **Collector number**:
-O identificador de uma Printing dentro do Set (ex.: 125, 125a, 125★).
-_Avoid_: número da carta, código
+The identifier of a Printing within the Set (e.g., 125, 125a, 125★).
+_Avoid_: card number, code
 
 **Card face**:
-Uma das faces de um Card de duas faces; nome, texto oracle e imagem podem variar por face.
-_Avoid_: lado, verso
+One of the faces of a two-faced Card; name, oracle text and image may vary per face.
+_Avoid_: side, back
 
 **Finish**:
-O acabamento físico de uma Printing: normal, foil ou etched.
-_Avoid_: tipo, variante
+The physical finish of a Printing: normal, foil or etched.
+_Avoid_: type, variant
 
 **Scan**:
-Uma foto tirada pelo usuário a partir da qual o app tenta extrair o Set e o Collector number.
-_Avoid_: captura, leitura
+A photo taken by the user from which the app tries to extract the Set and Collector number.
+_Avoid_: capture, reading
 
 **Scan attempt**:
-Um recorte da mesma foto, processado pelo OCR e pelo parser. Um Scan tem até cinco Scan attempts (a escada de OCR).
-_Avoid_: tentativa, rung, passada
+A crop of the same photo, processed by OCR and the parser. A Scan has up to five Scan attempts (the OCR ladder).
+_Avoid_: attempt, rung, pass
 
 **Confirmation**:
-A regra que aceita o resultado de um Scan. Uma âncora estrita (`SET • IDIOMA` completo) é aceita de imediato; uma leitura frouxa (sigla e número na mesma linha, ou sigla na linha de baixo) só vira Confirmation quando dois Scan attempts concordam com o mesmo código. Sem concordância não há consulta à Scryfall.
-_Avoid_: match, detecção, voto
+The rule that accepts a Scan result. A strict anchor (`SET • LANGUAGE` complete) is accepted immediately; a loose reading (set code and number on the same line, or set code on the line below) only becomes a Confirmation when two Scan attempts agree on the same code. Without agreement there is no Scryfall query.
+_Avoid_: match, detection, vote
 
 **Collector window**:
-A região da Printing, no canto inferior esquerdo impresso, onde ficam o Set, o Collector number e o código de idioma. É a mesma região desenhada como guia amarelo e a base de todos os recortes do OCR.
-_Avoid_: caixa amarela, recorte, sub-caixa
+The region of the Printing, printed in the bottom-left corner, where the Set, the Collector number and the language code sit. It is the same region drawn as the yellow guide and the basis of every OCR crop.
+_Avoid_: yellow box, crop, sub-box
 
 **User focus lock**:
-A trava de foco definida pelo usuário ao tocar na pré-visualização: o foco da câmera desloca para o ponto tocado e fica travado ali (só AF; exposição e balanço de branco continuam automáticos) até o próximo toque. O disparo do Scan nunca altera o foco; sem trava, a câmera usa o AF contínuo padrão.
-_Avoid_: autofoco do app, foco automático
+The focus lock set by the user when tapping the preview: camera focus moves to the tapped point and stays locked there (AF only; exposure and white balance remain automatic) until the next tap. Triggering a Scan never changes focus; without a lock, the camera uses the default continuous AF.
+_Avoid_: app autofocus, auto focus
 
 **Focus ring**:
-Indicador visual temporário que aparece no ponto tocado da pré-visualização ao definir uma User focus lock.
-_Avoid_: anel de foco, marca de foco
+Temporary visual indicator that appears at the tapped point of the preview when setting a User focus lock.
+_Avoid_: focus circle, focus mark
 
 **List**:
-Um agrupamento nomeado de cartas que o usuário possui. Listas são independentes e podem se sobrepor.
-_Avoid_: coleção, inventário
+A named grouping of cards the user owns. Lists are independent and may overlap.
+_Avoid_: collection, inventory
 
 **List item**:
-Uma Printing + Finish dentro de uma List, com uma quantidade.
-_Avoid_: carta, cópia
+A Printing + Finish within a List, with a quantity.
+_Avoid_: card, copy
 
 **Entry price**:
-A cotação de mercado de um Finish no momento da última adição do List item à List. Fica congelada até uma nova adição.
-_Avoid_: preço do scan, preço de compra
+The market quote of a Finish at the moment the List item was last added to the List. It stays frozen until a new addition.
+_Avoid_: scan price, purchase price
 
 **Current price**:
-A cotação mais recente obtida para o Finish de um List item.
-_Avoid_: preço de hoje, preço de venda
+The most recent quote obtained for the Finish of a List item.
+_Avoid_: today's price, sale price
 
 **Price override**:
-Um preço unitário definido manualmente pelo usuário para um List item, com observação opcional e data da última edição. Tem precedência sobre Current price e Entry price no Estimated value, mas não substitui o Current price no banco.
-_Avoid_: preço manual, preço corrigido, preço pago
+A unit price manually set by the user for a List item, with an optional note and last-edited date. It takes precedence over Current price and Entry price in the Estimated value, but does not replace Current price in the database.
+_Avoid_: manual price, corrected price, paid price
 
 **Estimated value**:
-O valor de uma List calculado como `quantity × (Price override ?? Current price ?? Entry price)`.
-_Avoid_: valor da coleção
+The value of a List calculated as `quantity × (Price override ?? Current price ?? Entry price)`.
+_Avoid_: collection value
 
 **Last accessed**:
-A última abertura ou modificação de uma List; é o critério de ordenação da Home.
-_Avoid_: última edição
+The last opening or modification of a List; it is the sort criterion on the Home screen.
+_Avoid_: last edit
 
 **Copy**:
-Uma instância física individual de uma carta. Não é modelada no MVP; `quantity` é apenas uma contagem no List item.
-_Avoid_: unidade
+An individual physical instance of a card. Not modeled in the MVP; `quantity` is just a count on the List item.
+_Avoid_: unit

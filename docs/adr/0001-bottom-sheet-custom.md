@@ -1,15 +1,15 @@
-# Bottom sheet custom em vez de biblioteca
+# Custom bottom sheet instead of a library
 
-O painel de resultado usa um sheet próprio com `Animated` + `PanResponder`
-(arrasto restrito ao handle e ao peek), em vez de `@gorhom/bottom-sheet` +
-`react-native-reanimated` + `react-native-gesture-handler`. A escolha evita
-dependências nativas e rebuild do dev client, e mantém o gesto fora do
-`ScrollView`. O custo é menos polimento e animação no JS thread; migrar para a
-biblioteca fica como follow-up se o comportamento no device não for satisfatório.
+The result panel uses its own sheet built with `Animated` + `PanResponder`
+(drag restricted to the handle and the peek), instead of `@gorhom/bottom-sheet` +
+`react-native-reanimated` + `react-native-gesture-handler`. The choice avoids
+native dependencies and a dev client rebuild, and keeps the gesture outside the
+`ScrollView`. The cost is less polish and animation on the JS thread; migrating
+to the library remains a follow-up if device behavior is not satisfactory.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- `@gorhom/bottom-sheet`: gestos melhores e integração com scroll, mas exige
-  três dependências nativas e rebuild do dev client.
-- Arrastar de qualquer ponto do sheet: conflita com o scroll do conteúdo;
-  exigiria gesture-handler/reanimated para funcionar bem.
+- `@gorhom/bottom-sheet`: better gestures and scroll integration, but requires
+  three native dependencies and a dev client rebuild.
+- Dragging from anywhere on the sheet: conflicts with content scrolling; would
+  require gesture-handler/reanimated to work well.

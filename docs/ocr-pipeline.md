@@ -1,242 +1,219 @@
-# Pipeline de OCR do scanner
+# Scanner OCR pipeline
 
-Como o app transforma uma foto de carta em `set + collector number` e quais
-invariantes precisam ser respeitadas ao mexer nisso.
+How the app turns a card photo into `set + collector number` and which
+invariants must be respected when changing it.
 
-## Métrica
+## Metric
 
-**A impressão exata na primeira tentativa**, medida em um corpus de fotos
-reais: o app só acerta se devolver exatamente o `set + collector_number` da
-carta fotografada.
+**Exact printing on the first attempt**, measured on a corpus of real photos:
+the app is only right if it returns exactly the `set + collector_number` of the
+photographed card.
 
-| Resultado            | Conta como   | Observação                                         |
-| -------------------- | ------------ | -------------------------------------------------- |
-| acertou a impressão  | ✅ exato     | é isso que queremos                                |
-| não leu nada         | ❌ vazio     | recuperável: o usuário tenta de novo               |
-| devolveu outra carta | ❌ **errou** | pior caso: o usuário pode adicionar a carta errada |
+| Result                 | Counts as    | Note                                        |
+| ---------------------- | ------------ | ------------------------------------------- |
+| got the printing right | ✅ exact     | this is what we want                        |
+| read nothing           | ❌ empty     | recoverable: the user tries again           |
+| returned another card  | ❌ **wrong** | worst case: the user may add the wrong card |
 
-Metas: **≥ 90 % de exatos** no corpus e **p50 ≤ 2 s** por foto. Guardrail de
-produção: razão entre `manual entry opened` e tentativas de scan.
+Targets: **≥ 90% exact** on the corpus and **p50 ≤ 2 s** per photo. Production
+guardrail: ratio of `manual entry opened` to scan attempts.
 
-## Fluxo
+## Flow
 
 ```
-foto (UHD 4:3)
-  └─ decode único com maxWidth 2600        imageOps.loadPhoto
-      ├─ recorte do título                 shotGeometry.titleBandRect
+photo (UHD 4:3)
+  └─ single decode with maxWidth 2600        imageOps.loadPhoto
+      ├─ title crop                          shotGeometry.titleBandRect
       │   └─ ML Kit Text Recognition (Latin) → cardTitle.extractTitleText
-      │       (roda em paralelo à escada do rodapé)
-      └─ escada de recortes                shotGeometry.buildShotVariants
-          ├─ base       (carta no guia, sem realce)
-          ├─ closer     (carta 15 % maior)
-          ├─ farther    (carta 15 % menor)
-          ├─ contrast   (base + contraste nos pixels crus)
-          └─ wide       (metade inferior, rede de segurança)
+      │       (runs in parallel with the footer ladder)
+      └─ crop ladder                        shotGeometry.buildShotVariants
+          ├─ base       (card in the guide, no enhancement)
+          ├─ closer     (card 15% larger)
+          ├─ farther    (card 15% smaller)
+          ├─ contrast   (base + contrast on raw pixels)
+          └─ wide       (lower half, safety net)
               └─ ML Kit Text Recognition (Latin)
                   └─ collectorParser.parseCollectorShot
-                      └─ ocrLadder.evaluateAttempts   (aceitar / continuar / rejeitar)
+                      └─ ocrLadder.evaluateAttempts   (accept / continue / reject)
 ```
 
-### Foco da câmera
+### Camera focus
 
-- O disparo do Scan **nunca mexe no foco** (nem em exposição): a foto sai com
-  o estado atual da câmera. Sem toque, vale o AF contínuo padrão.
-- Tocar na pré-visualização cria uma **User focus lock**
+- Triggering a Scan **never changes focus** (nor exposure): the photo is taken
+  with the camera's current state. Without a tap, the default continuous AF
+  applies.
+- Tapping the preview creates a **User focus lock**
   (`focusTo(point, { adaptiveness: 'locked', autoResetAfter: null, modes: ['AF'] })`):
-  o foco trava no ponto tocado até o próximo toque, sem re-medir AE/AWB. Um
-  anel transitório (~800 ms) confirma o toque; o gesto nativo de toque para
-  focar fica desligado.
-- A captura usa `qualityPrioritization: 'balanced'` (evita a sequência 3A de
-  pré-captura do CameraX) e `quality: 0.95` — o decode reduz para 2600 px de
-  qualquer forma.
-- O painel de debug mostra `focus locked` / `focus auto`, e o evento
-  `scan shot` registra `focus_locked`.
+  focus locks on the tapped point until the next tap, without re-metering
+  AE/AWB. A transient ring (~800 ms) confirms the tap; the native tap-to-focus
+  gesture is disabled.
+- Capture uses `qualityPrioritization: 'balanced'` (avoids CameraX's 3A
+  pre-capture sequence) and `quality: 0.95` — decode shrinks to 2600 px anyway.
+- The debug panel shows `focus locked` / `focus auto`, and the `scan shot` event
+  records `focus_locked`.
 
-### Regras de parada (`src/services/ocrLadder.ts`)
+### Stop rules (`src/services/ocrLadder.ts`)
 
-- **Âncora estrita** (`SET • IDIOMA` na linha inteira) aceita na hora.
-- **Leitura frouxa** (sigla e número na mesma linha, ou sigla na linha de
-  baixo) só é aceita quando **dois degraus concordam** com o mesmo código.
-- Sigla que **não corresponde a nenhuma edição real** (`repair` falha) não
-  vota: texto de regra do corpo da carta ("equip 1") se repete entre recortes
-  tanto quanto um rodapé real, e não pode fabricar maioria.
-- **Resgate de leitura única:** uma sigla **exata** de edição real vence
-  sozinha quando todo o resto é lixo provável (leitura corrigida, não exata,
-  continua exigindo confirmação).
-- Duas leituras frouxas diferentes → `disagreement`: nenhuma consulta à
-  Scryfall é feita.
-- Uma leitura frouxa sem confirmação → `unconfirmed`.
-- Deadline: nenhum degrau novo começa depois de **1,2 s** de estágio de OCR.
+- **Strict anchor** (`SET • LANGUAGE` on the whole line) is accepted immediately.
+- **Loose reading** (set code and number on the same line, or set code on the
+  line below) is only accepted when **two rungs agree** on the same code.
+- A set code that **does not match any real set** (`repair` fails) does not
+  vote: rules text from the card body ("equip 1") repeats across crops as much
+  as a real footer, and cannot fabricate a majority.
+- **Single-reading rescue:** an **exact** real-set code wins alone when
+  everything else is likely garbage (a corrected, non-exact reading still
+  requires confirmation).
+- Two different loose readings → `disagreement`: no Scryfall query is made.
+- A loose reading without confirmation → `unconfirmed`.
+- Deadline: no new rung starts after **1.2 s** of OCR stage.
 
-A ideia é simples: rodapé inventado pelo OCR varia entre recortes; leitura
-real se repete — e texto de regra repetido não vira edição.
+The idea is simple: a footer invented by OCR varies across crops; a real reading
+repeats — and repeated rules text does not become a set.
 
-### Geometria
+### Geometry
 
-`src/services/shotGeometry.ts` é a **única** fonte da moldura da carta, da
-caixa do rodapé e dos recortes. O recorte usa exatamente o retângulo que
-desenha o guia amarelo — não uma fração fixa da foto.
+`src/services/shotGeometry.ts` is the **only** source for the card frame, the
+footer box, and the crops. The crop uses exactly the rectangle that draws the
+yellow guide — not a fixed fraction of the photo.
 
-Premissa: o preview (`resizeMode='cover'`) e a foto têm a mesma proporção 4:3,
-o que faz a moldura da tela mapear linearmente para a foto. Vision-camera não
-expõe o tamanho do stream de preview, então **a verificação é visual**: com o
-painel de debug aberto, a foto aparece com os retângulos de cada recorte
-desenhados. Se a caixa não cair sobre o rodapé, o mapeamento está errado
-naquele aparelho.
+Assumption: the preview (`resizeMode='cover'`) and the photo have the same 4:3
+aspect ratio, which makes the on-screen frame map linearly to the photo.
+Vision-camera does not expose the preview stream size, so **verification is
+visual**: with the debug panel open, the photo appears with the rectangles of
+each crop drawn on it. If the box does not land on the footer, the mapping is
+wrong on that device.
 
-> Ao mexer na moldura, nos recortes ou na resolução da câmera, rode os testes
-> de `shotGeometry.test.ts`: eles garantem que a janela do rodapé cabe no
-> recorte base para 1,0×/1,15×/0,85× da moldura e que a carta pequena cai no
-> recorte amplo.
+> When changing the frame, the crops, or the camera resolution, run the
+> `shotGeometry.test.ts` tests: they guarantee that the footer window fits in
+> the base crop for 1.0×/1.15×/0.85× of the frame and that a small card falls in
+> the wide crop.
 
-### Escolha de imagem
+### Image choices
 
-- **JPEG 0,70** no recorte. PNG é 5–10× mais lento de encodar e não ajuda o
-  ML Kit; 0,92 era só custo extra de encode.
-- **Recorte do próximo degrau preparado em paralelo** ao ML Kit do atual
-  (`ocrPipeline.ts`): encode/gravação aproveitam a janela de espera do
-  reconhecimento.
-- **`maxWidth: 2600`** no decode: nunca carregamos 12 MP na memória, e o
-  rodapé continua com ~26 px de altura de caractere (o mínimo recomendado pelo
-  ML Kit é 16 px).
-- **Sem binarização.** O realce é cinza + estiramento de percentis + unsharp
-  (`src/services/ocrPreprocess.ts`), o que preserva o antialiasing dos glifos.
+- **JPEG 0.70** for the crop. PNG is 5–10× slower to encode and does not help
+  ML Kit; 0.92 was just extra encode cost.
+- **Next rung's crop prepared in parallel** with the current ML Kit run
+  (`ocrPipeline.ts`): encoding/saving uses the recognition wait window.
+- **`maxWidth: 2600`** on decode: we never load 12 MP into memory, and the
+  footer still has ~26 px character height (ML Kit's recommended minimum is
+  16 px).
+- **No binarization.** Enhancement is grayscale + percentile stretch + unsharp
+  (`src/services/ocrPreprocess.ts`), which preserves glyph antialiasing.
 
-### Título e confirmação por nome
+### Title and name confirmation
 
-O título é o maior texto da carta (~3–4× o rodapé) e o ML Kit o lê com muito
-mais confiança. Ele entra como confirmação/veto das hipóteses do rodapé, nunca
-como leitura principal do número:
+The title is the largest text on the card (~3–4× the footer) and ML Kit reads it
+with much more confidence. It acts as confirmation/veto for the footer
+hypotheses, never as the primary reading of the number:
 
-- **Recorte:** `titleBandRect` é a união da faixa do título nas escalas
-  ±15 % — um único recorte cobre carta no guia, maior ou menor.
-- **Extração:** `cardTitle.extractTitleText` escolhe a linha de maior glifo
-  (altura × letras) — custo de mana e ruído ficam de fora.
-- **Casamento:** `cardNameMatchesTitle` normaliza caixa/acento/pontuação e
-  compara por distância de edição (≥ 0,6); DFCs testam cada rosto.
-- **Catálogo local:** `src/data/cardNames.ts` (~35,6 mil nomes, ~0,7 MB,
-  gerado por `scripts/generate-card-names.mjs`) + índice por tokens
-  (`cardTitle.createNameMatcher`) resolvem o nome canônico sem rede.
-- **Cache:** um acerto em cache só responde se o nome bater com o título (ou
-  se for o primeiro candidato sem título) — cache de leitura errada antiga
-  não passa na frente de um candidato melhor não cacheado.
-- **Seleção:** entre as cartas que existem, vence a primeira cujo `name` bate
-  com o título; se nenhuma bater, o resultado é marcado `titleMismatch`.
-- **Resgate por nome:** com `titleMismatch` (ou sem card), o nome canônico do
-  catálogo vai para `GET /cards/named?exact=<nome>&set=<sigla>` — resolve
-  `HOB 14` lido no lugar de `HOB 114` quando o título é
-  "Thorin, Mountain-king".
+- **Crop:** `titleBandRect` is the union of the title band across ±15% scales —
+  a single crop covers a card in the guide, larger or smaller.
+- **Extraction:** `cardTitle.extractTitleText` picks the line with the largest
+  glyph (height × letters) — mana cost and noise are left out.
+- **Matching:** `cardNameMatchesTitle` normalizes case/accents/punctuation and
+  compares by edit distance (≥ 0.6); DFCs test each face.
+- **Local catalog:** `src/data/cardNames.ts` (~35.6k names, ~0.7 MB, generated
+  by `scripts/generate-card-names.mjs`) + a token index
+  (`cardTitle.createNameMatcher`) resolve the canonical name without network.
+- **Cache:** a cache hit only answers if the name matches the title (or if it is
+  the first candidate without a title) — a stale wrong-reading cache does not
+  get ahead of a better uncached candidate.
+- **Selection:** among cards that exist, the first whose `name` matches the
+  title wins; if none match, the result is marked `titleMismatch`.
+- **Name rescue:** on `titleMismatch` (or no card), the catalog's canonical name
+  goes to `GET /cards/named?exact=<name>&set=<code>` — resolves `HOB 14` read
+  instead of `HOB 114` when the title is "Thorin, Mountain-king".
 
-### Tratamentos especiais e casos de borda do título
+### Special treatments and title edge cases
 
-O recorte do título assume que o nome está na faixa superior da carta
-(`TITLE_BOX`: 5 %–83 % da largura, 3,5 %–13 % da altura, união de ±15 % de
-escala). O título é só **confirmação/veto**: quando a leitura do topo falha,
-o fluxo cai no comportamento antigo (rodapé manda). Comportamento por caso:
+The title crop assumes the name is in the card's top band (`TITLE_BOX`: 5%–83%
+of width, 3.5%–13% of height, union across ±15% scale). The title is only
+**confirmation/veto**: when the top reading fails, the flow falls back to the
+previous behavior (footer wins). Behavior per case:
 
-- **Borderless / showcase / extended-art** (só HOB tem 92 impressões
-  especiais): o nome continua na faixa do topo, mas com tipografia/arte
-  diferentes e OCR mais ruidoso. O `createNameMatcher` (tokens + distância de
-  edição) corrige erros comuns; se ainda não casar, o hit do rodapé prevalece.
-  Risco residual: um título-lixo que coincida com o nome de outra carta do
-  catálogo (≥ 0,75) pode disparar o resgate por nome errado.
-- **DFC / cartas divididas** (`Frente // Verso`): a faixa lê o título da
-  frente; `cardNameMatchesTitle` quebra `card.name` em `//` e testa cada rosto.
-  Verso de DFC (180°) não é lido — limitação geral da pipeline.
-- **Textless / full-art sem nome:** `titleText = null` → fluxo só de rodapé.
-  Se a arte tiver letras grandes dentro da faixa, viram título-lixo: o
-  catálogo não casa, o resgate por nome não roda e o hit do rodapé prevalece.
-- **Cartas giradas / landscape** (Aftermath, batalhas, verso invertido): nem a
-  faixa do título nem o recorte do rodapé cobrem — limitação anterior à
-  confirmação por nome.
-- **Cartas não-inglesas:** o `name` da Scryfall é em inglês e a carta impressa
-  traz o `printed_name` localizado; a similaridade falha e o fluxo cai no
-  rodapé. A confirmação por título só funciona em inglês por ora.
-- **Variantes com o mesmo nome na mesma edição** (normal × borderless): o
-  título não distingue; quem distingue é o `collector_number`.
-- **Efeito colateral em cache:** com título presente, um acerto em cache cujo
-  `name` não bate com o título é ignorado e o scan faz um POST extra antes de
-  cair no hit — correto, mas mais lento em tiros com título ruim.
+- **Borderless / showcase / extended-art** (only HOB has 92 special
+  printings): the name is still in the top band, but with different typography/
+  art and noisier OCR. `createNameMatcher` (tokens + edit distance) fixes common
+  errors; if it still does not match, the footer hit prevails. Residual risk: a
+  garbage title that matches another card's name in the catalog (≥ 0.75) can
+  trigger the wrong name rescue.
+- **DFC / split cards** (`Front // Back`): the band reads the front title;
+  `cardNameMatchesTitle` splits `card.name` on `//` and tests each face. DFC
+  backs (180°) are not read — a general pipeline limitation.
+- **Textless / full-art without a name:** `titleText = null` → footer-only flow.
+  If the art has large letters inside the band, they become garbage title: the
+  catalog does not match, the name rescue does not run, and the footer hit
+  prevails.
+- **Rotated / landscape cards** (Aftermath, battles, inverted backs): neither the
+  title band nor the footer crop covers them — a limitation older than title
+  confirmation.
+- **Non-English cards:** Scryfall's `name` is in English and the printed card
+  carries a localized `printed_name`; similarity fails and the flow falls back
+  to the footer. Title confirmation only works on English cards for now.
+- **Variants with the same name in the same set** (normal × borderless): the
+  title does not distinguish them; what distinguishes them is the
+  `collector_number`.
+- **Cache side effect:** with a title present, a cache hit whose `name` does not
+  match the title is ignored and the scan does an extra POST before falling back
+  to the hit — correct, but slower on shots with a bad title.
 
-Possíveis correções (não implementadas, anotadas para quando doer):
+### Set code repair and lookup
 
-1. **Segunda chance de faixa do título:** se a faixa atual não devolver nada,
-   tentar uma faixa mais alta (topo ~30 %) só no caminho de falha — pega
-   tratamentos com o nome mais baixo/na arte, sem custo no caminho comum.
-2. **Nomes localizados:** comparar também com `printed_name` (e
-   `card_faces[].printed_name`) — exige buscar a impressão no idioma lido
-   (`/cards/:set/:number/:lang`) ou empacotar um catálogo localizado.
-3. **Endurecer o resgate por nome:** exigir similaridade maior com o catálogo
-   e/ou comprimento mínimo do título, e opcionalmente validar o
-   `collector_number` devolvido contra os dígitos lidos — reduz o risco de
-   título-lixo virar outra carta.
-4. **Orientação:** detectar/rodar recortes em 90°/180° quando o OCR não
-   devolver nada (ou usar a orientação reportada pelo ML Kit) — cobre giradas,
-   landscape e verso de DFC.
-5. **Consciência de tratamento via metadados Scryfall:** `full_art`,
-   `border_color`, `frame`, `frame_effects` e `promo_types` só chegam depois
-   do lookup; podem informar regras para pular veto/resgate em tratamentos
-   estilizados ou alimentar o cache.
-6. **Realce no título:** para foil/glossy, tentar o recorte do título com o
-   mesmo realce do `saveEnhancedCrop` como segunda tentativa.
+1. `setCodeIndex.repair` validates the set code against the ~1,070 real sets
+   (`src/data/setCodes.ts`), fixing one similar letter (`BL8` → `blb`) — only
+   when there is **a single** candidate.
+2. `rankCandidates` orders up to 6 hypotheses (exact reading, repaired code,
+   other readings).
+3. `fetchFirstExistingCandidate` sends all of them in **one**
+   `POST /cards/collection` and picks the first that exists **whose name matches
+   the read title**. A wrong letter no longer costs a request and turns into
+   "card not found".
+4. A rejected shot (consensus without a winner) still gets **one** rescue query,
+   but only when the hypotheses that are real sets point to a single printing
+   (`pickRescueCandidate`) — true disagreement and garbage alone still get no
+   query. This is the case where two crops read rules text and one reads the
+   real footer. With no card, the shot error appears with the reason hint.
+5. Title contradicts every hypothesis (or nothing existed): name rescue on
+   `/cards/named?exact&set` (item above). If that also fails, the first existing
+   candidate wins (previous behavior).
+6. If everything fails: the manual-entry modal opens with the read code
+   pre-filled.
 
-### Correção da sigla e consulta
+## Corpus and replay (development only)
 
-1. `setCodeIndex.repair` valida a sigla contra as ~1.070 edições reais
-   (`src/data/setCodes.ts`), corrigindo uma letra parecida (`BL8` → `blb`) —
-   só quando existe **uma única** candidata.
-2. `rankCandidates` ordena até 6 hipóteses (leitura exata, sigla corrigida,
-   demais leituras).
-3. `fetchFirstExistingCandidate` manda todas em **uma** `POST
-/cards/collection` e escolhe a primeira que existir **cujo nome bata com o
-   título lido**. Uma letra errada deixa de custar uma requisição e de virar
-   "carta não encontrada".
-4. Tiro rejeitado (consenso sem vencedor) ainda leva **uma** consulta de
-   resgate, mas só quando as hipóteses que são edições reais apontam para uma
-   única impressão (`pickRescueCandidate`) — discordância de verdade e lixo
-   sozinho continuam sem consulta. É o caso de dois recortes lerem texto de
-   regra e um ler o rodapé real. Sem card, o erro do tiro aparece com a dica do
-   motivo.
-5. Título desmente todas as hipóteses (ou nada existiu): resgate por nome no
-   `/cards/named?exact&set` (item acima). Falhou também, vale o primeiro
-   candidato existente (comportamento antigo).
-6. Falhou tudo: o modal de digitação abre com o código lido pré-preenchido.
+The full-resolution photo is the only thing that needs to come from the camera:
+all crops, formats, and enhancements are derivable from the same photo.
 
-## Corpus e replay (somente em desenvolvimento)
+1. Open the **OCR Debug** panel, align the card, and tap **SCAN CARD**.
+2. Type the ground truth (`BLB 64`) and tap **Save**.
+3. Repeat on 10 cards × 4 conditions (aligned, 20% farther, ~10° tilted, with
+   glare/flashlight).
+4. Tap **Replay** to run the whole ladder on every photo and see
+   `exact / wrong / no read / errors`.
 
-A foto em resolução cheia é a única coisa que precisa vir da câmera: todos os
-recortes, formatos e realces são deriváveis da mesma foto.
+Photos stay in `ocr-corpus/` in the app sandbox and **are not** committed to the
+repo.
 
-1. Abra o painel **Debug OCR**, alinhe a carta e toque em **Ler carta**.
-2. Digite o gabarito (`BLB 64`) e toque em **Salvar**.
-3. Repita em 10 cartas × 4 condições (alinhada, 20 % mais longe, ~10° torta,
-   com reflexo/lanterna).
-4. Toque em **Replay** para rodar a escada inteira em todas as fotos e ver
-   `exatos / errados / sem leitura / erros`.
-
-As fotos ficam em `ocr-corpus/` no sandbox do app e **não** vão para o repo.
-
-## Regenerar as listas da Scryfall
+## Regenerating the Scryfall lists
 
 ```bash
 npm run generate:sets
 npm run generate:cards
-# ou: npm run generate:data
+# or: npm run generate:data
 ```
 
-Rode a cada release (edições vêm de `GET https://api.scryfall.com/sets`; nomes
-de `GET https://api.scryfall.com/catalog/card-names`).
+Run on every release (sets come from `GET https://api.scryfall.com/sets`; names
+from `GET https://api.scryfall.com/catalog/card-names`).
 
-## Limitações conhecidas
+## Known limitations
 
-- Rodapé no formato antigo `SET-NÚMERO` (PLST) é rejeitado de propósito.
-- Foil e cartas muito glossy ainda dependem do realce e do recorte amplo.
-- A escada cobre carta entre 0,85× e 1,15× do guia; **carta pequena** só é
-  coberta pelo recorte `wide`, o último degrau.
-- Cartas giradas/landscape e versos de DFC (180°) não são cobertos por nenhum
-  recorte.
-- Confirmação/veto por título só funciona em cartas em inglês e assume o nome
-  na faixa superior; tratamentos especiais e possíveis correções estão em
-  [Tratamentos especiais e casos de borda do título](#tratamentos-especiais-e-casos-de-borda-do-título).
-- iOS usa o mesmo ML Kit; uma troca por Apple Vision (melhor em texto pequeno,
-  com correção de idioma desligada) é candidata se o corpus mostrar necessidade.
+- Legacy `SET-NUMBER` footer format (PLST) is rejected on purpose.
+- Foil and very glossy cards still depend on enhancement and the wide crop.
+- The ladder covers cards between 0.85× and 1.15× of the guide; a **small card**
+  is only covered by the `wide` crop, the last rung.
+- Rotated/landscape cards and DFC backs (180°) are not covered by any crop.
+- Title confirmation/veto only works on English cards and assumes the name is in
+  the top band; special treatments and edge cases are in
+  [Special treatments and title edge cases](#special-treatments-and-title-edge-cases).
+- iOS uses the same ML Kit; swapping to Apple Vision (better on small text, with
+  language correction off) is a candidate if the corpus shows the need.

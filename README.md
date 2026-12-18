@@ -1,211 +1,139 @@
 # MTG Scanner
 
-Aplicativo mobile (Android-first, preparado para iOS) para identificar cartas de **Magic: The Gathering** pela câmera e exibir seus preços instantaneamente.
+MTG Scanner is a mobile app that identifies **Magic: The Gathering** cards from the card's printed footer and tracks their value in local lists.
 
-> 📌 O roadmap técnico completo (decisões, arquitetura e fases) está em [`PLAN.md`](./PLAN.md).
+Point the camera at the set code and collector number: OCR runs entirely on-device, the app looks up the printing on Scryfall, and you can add it to a list with its available finishes and market price. Lists, prices, and notes live in SQLite on the device — no account, no backend, no sync.
 
----
+Android-first, built with Expo / React Native; the same native stack targets iOS.
 
-## Stack
+## Features
 
-- **Expo SDK 58** (React Native 0.88, TypeScript, New Architecture)
-- **Expo Router** (navegação e rotas tipadas)
-- **`react-native-vision-camera`** (câmera + captura de frames)
-- **`@react-native-ml-kit/text-recognition`** (OCR on-device via Google ML Kit, modelo Latin bundled)
-- **`expo-image-manipulator`** (recorte da região do código da carta)
-- **`expo-sqlite`** (cache local de cartas e listas)
-- **Scryfall API** (identificação, preços e refresh em lote via `/cards/collection`)
+### Scan cards with the camera
 
----
+- **On-device OCR** with Google ML Kit Text Recognition (Latin) — photos never leave the device.
+- **Guided framing** drawn from the same geometry used for cropping: the yellow frame marks the card and the collector window (set code, collector number, language).
+- **Five-rung crop ladder** (`base`, `closer`, `farther`, `contrast`, `wide`) so cards slightly closer, farther, or smaller than the guide still read.
+- **Consensus rules instead of guesses**: strict anchors (`SET • LANGUAGE`) are accepted immediately; loose readings require two crops to agree; unknown set codes are repaired against the bundled list of real sets before querying Scryfall; conflicting reads stop without a network call.
+- **Title confirmation**: the card name is read in parallel and confirms or vetoes footer hypotheses. A local catalog of ~35k card names enables exact-name rescue without network.
+- **Manual focus lock**: tap the preview to lock autofocus on that point (exposure and white balance stay automatic); taking a scan never changes focus. A short focus ring confirms the tap.
+- **Blur detection** with automatic recapture when the shot is too shaky, plus a **manual entry** fallback pre-filled with the OCR reading.
+- **Result sheet** listing normal/foil/etched finishes and prices, with quantity selection to add the card to a list or keep scanning.
+- **Development-only OCR Debug panel** with crop previews, timings, focus state, and a photo corpus + replay tool to measure exact-printing accuracy.
 
-## Listas de cartas
+### Lists and prices
 
-- CRUD local de listas: criar, renomear e excluir.
-- Home com as 3 listas mais recentes e tela “Ver todas”.
-- Fluxo de scan em modo lista: escolher acabamento, quantidade, adicionar ou pular.
-- Detalhe com miniatura, total da linha, ajuste de quantidade e remoção.
-- Modal de detalhe do item com imagem ampliada, quantidade, preços, observação e data da última adição.
-- Preço de entrada congelado na última adição e preço atual atualizado manualmente.
-- Preço manual (override) por item, com observação opcional e data da edição; sobrevive ao refresh e pode ser removido para voltar à cotação da API.
-- Refresh em lote com sucesso parcial, lotes de 75 e respeito ao rate limit da Scryfall.
-- Dados somente locais; sem conta, backend ou sync.
-- Decisões registradas em [`docs/adr`](./docs/adr).
+- **Independent lists**: create, rename, and delete lists; Home shows the three most recent, and "All lists" shows everything. Lists can overlap freely.
+- **One list item per Printing + Finish** with a quantity and a local card snapshot (image, name, type, rarity, finishes).
+- **Scan straight into a list**: choose finish and quantity, add or skip.
+- **Entry price frozen** at the last addition, **current price** updated manually, and **estimated value** computed from the effective price.
+- **Manual price override** per item, with an optional note (up to 120 characters) and last-edited date. It takes precedence in totals but does not overwrite the market price, so you can still compare against Scryfall and remove the override later.
+- **Manual batch price refresh** via `POST /cards/collection`: batches of 75, rate-limit friendly, partial-success reporting, preserving frozen entry prices and manual overrides.
+- **USD / BRL toggle** with a daily-cached USD→BRL rate (Frankfurter, falling back to AwesomeAPI). Prices are stored canonically in USD cents.
+- **Item detail modal** with large artwork, price breakdown (market, entry, override), note, and dates.
+- **Everything local in SQLite**: no login, server, or sync.
 
----
+### App experience
 
-## Observabilidade (PostHog)
+- Light and dark themes with a custom design system.
+- Clash Display and Zen Kaku Gothic New typography, custom splash/icon assets, and haptic feedback.
+- English (`en-US`) and Portuguese (`pt-BR`) localization, following the device language or an explicit preference.
+- Anonymous product analytics via PostHog behind a single typed wrapper; session replay is recorded only outside the scanner and never captures the camera preview.
 
-- Analytics anônimo via `posthog-react-native`, enviado direto para o PostHog Cloud (US) — sem backend próprio.
-- Configuração em `.env.local` (modelo em `.env.example`):
+## How it works
 
-  ```bash
-  EXPO_PUBLIC_POSTHOG_API_KEY=phc_...
-  EXPO_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
-  EXPO_PUBLIC_POSTHOG_DEV=0
-  ```
+```
+photo (4:3)
+  └─ single decode (maxWidth 2600)
+      ├─ title crop ────────────────────────────────┐
+      └─ 5-rung footer crop ladder                  │
+            └─ ML Kit Text Recognition (Latin)      │
+                  └─ parser + scoring               │
+                        └─ set-code repair          │
+                              └─ consensus rules ◄──┘ title confirmation
+                                    └─ one POST /cards/collection (up to 6 hypotheses)
+                                          └─ result sheet → list
+```
 
-- `EXPO_PUBLIC_POSTHOG_DEV=1` libera o envio em desenvolvimento. Sem isso, builds de dev não enviam nada.
-- A Project API Key `phc_...` é pública e write-only: pode ficar no bundle. Nunca use uma Personal API Key.
-- O wrapper fica em `src/services/analytics.ts`. Importe `track`/`screen` de lá; não importe `posthog-react-native` direto nas telas.
-- Session replay grava apenas telas fora do scanner e em ~20% dos launches; a câmera é sempre excluída. Requer "Record user sessions" ligado no projeto do PostHog.
-- `posthog-react-native` e `@posthog/react-native-plugin` têm código nativo: após instalar, rode `npm run android` de novo.
+If confidence is not reached, the scanner explains why and offers manual entry. All crops, enhancements, and resolution choices derive from one decoded photo, so OCR stays fast and memory-bounded.
 
----
+Codebase map:
 
-## Pré-requisitos (Mac)
+- `src/app/` — Expo Router routes (thin re-exports of screens)
+- `src/screens/` — Home, Scanner, List Detail, All Lists, Preferences, About
+- `src/components/` — scanner overlay/debug, result sheet, list modals/rows/header, motion primitives
+- `src/hooks/` — list state + in-memory caches, FX/currency, haptics, scanner analytics
+- `src/services/` — OCR pipeline, parser/scoring, set-code repair, Scryfall client, lists repository, price refresh, caches, analytics
+- `src/db/` — SQLite schema/migrations and a serialized transaction queue (expo-sqlite's `withTransactionAsync` is not re-entrant)
+- `src/i18n/` — i18next setup and locale resources
+- `src/theme/` — tokens, light/dark themes, style and motion helpers
+- `src/data/` — generated Scryfall catalogs (set codes, card names)
+- `scripts/` — catalog generators and icon tooling
 
-- Node LTS (20+)
-- JDK 17 (Zulu) — já instalado em `/Library/Java/JavaVirtualMachines/zulu-17.jdk`
-- Android Studio + Android SDK em `~/Library/Android/sdk`
-- Um **aparelho Android físico** (recomendado para testar câmera/OCR de verdade)
+More detail:
 
-O `~/.zshrc` já exporta:
+- [`docs/ocr-pipeline.md`](docs/ocr-pipeline.md) — accuracy metric, flow, stop rules, geometry, title confirmation, edge cases, corpus/replay
+- [`docs/release.md`](docs/release.md) — EAS profiles, app variants, env vars, release checklist, store publishing
+- [`docs/adr/`](docs/adr) — architecture decision records (list/pricing model, refresh and override behavior, detail modal, optimistic updates, caches, error keys)
+- [`CONTEXT.md`](CONTEXT.md) — domain glossary (Card, Printing, Set, Collector number, Finish, List item, prices, …)
+
+## How it was built
+
+- **Local-first by design**: SQLite is the source of truth; Scryfall and FX providers are only called on explicit actions (scan lookup, manual price refresh). There is no backend.
+- **Decisions written down**: architecture choices are recorded as ADRs in `docs/adr/`, and the domain vocabulary is pinned in `CONTEXT.md` so code, docs, and UI use the same terms (Printing, Finish, Entry price, Price override, …).
+- **Measured, not guessed, OCR**: the pipeline is driven by a single metric — *exact printing on the first attempt* — checked against a replayable corpus of real photos, with unit tests for geometry, parser, repair, ranking, and ladder rules.
+- **Offline catalogs bundled at build time**: set codes and card names are generated from Scryfall by scripts (`npm run generate:data`), letting OCR validate codes and match titles without network.
+- **Performance pass**: quantity edits are optimistic with serialized SQLite transactions (ADR 0007); list detail/header/rows are memoized and callbacks stabilized; FX context is split between data and status; list detail and summaries are served from an in-memory stale-while-revalidate cache (ADR 0008).
+- **Custom native camera pipeline**: Vision Camera + ML Kit + nitro-image/expo-image-manipulator, with one geometry module (`shotGeometry`) shared by the on-screen guide and OCR crops, unit-tested in Node.
+- **Expo Continuous Native Generation**: `android/` and `ios/` are generated from `app.json` + `app.config.js`; `APP_VARIANT` gives development, preview, and production builds distinct Android IDs so they coexist on one device.
+- **Automated checks and cloud builds**: TypeScript strict mode, ESLint, `node --test` unit tests, and manual GitHub Actions workflows that trigger EAS preview/production Android builds.
+
+## Stack and tools
+
+| Area | Tools |
+| --- | --- |
+| App platform | Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6 (strict), React Compiler enabled, Expo Router with typed routes |
+| Camera & OCR | `react-native-vision-camera` 5, `@react-native-ml-kit/text-recognition`, `expo-image-manipulator`, `react-native-nitro-image`, `react-native-nitro-modules`, `expo-file-system` |
+| Storage | `expo-sqlite` (app database + kv-store for small settings) |
+| UI & motion | `react-native-reanimated` 4 + `react-native-worklets`, `react-native-safe-area-context`, `react-native-screens`, `expo-haptics`, `expo-font`, Clash Display + Zen Kaku Gothic New |
+| Localization | `i18next`, `react-i18next`, `expo-localization` (en-US, pt-BR) |
+| Data sources | [Scryfall API](https://scryfall.com/docs/api) (cards, sets, card names), Frankfurter + AwesomeAPI (USD→BRL) |
+| Analytics | `posthog-react-native` + `@posthog/react-native-plugin` |
+| Build & release | EAS Build, EAS environment variables, Expo CNG, GitHub Actions (manual `workflow_dispatch` preview/production builds), `expo-build-properties` |
+| Dev tooling | ESLint 9 + `eslint-config-expo`, `tsc --noEmit`, `node --test`, `expo-doctor`, Node scripts for catalog generation and icon background removal |
+
+## Running locally
+
+Requires Node 20+, JDK 17, and the Android SDK; a physical Android device is recommended for camera/OCR testing.
+
+The app uses custom native modules (Vision Camera, ML Kit, nitro-image, SQLite, PostHog), so it does **not** run in Expo Go. The first `npm run android` builds and installs a development client.
 
 ```bash
-export ANDROID_HOME=$HOME/Library/Android/sdk
-export PATH=$PATH:$ANDROID_HOME/emulator
-export PATH=$PATH:$ANDROID_HOME/platform-tools
+npm install
+cp .env.example .env.local   # optional: add PostHog keys for dev analytics
+npm run android              # build + install dev client (APP_VARIANT=development)
+npm run start                # Metro server for day-to-day JS/TS work
 ```
 
----
+Notes:
 
-## Como rodar no aparelho físico Android
+- The development build installs as **MTG Scanner (Dev)** (`com.mtgscanner.app.dev`, scheme `mtgscanner-dev`) and coexists with preview (`com.mtgscanner.app.preview`) and production (`com.mtgscanner.app`) builds. See [`docs/release.md`](docs/release.md) for variants and prebuild details.
+- `npm run android` is only needed again after changing native modules, permissions, or app config; JS/TS changes use `npm run start` with Fast Refresh.
+- The first native build is slow (Gradle downloads and compiles native code); later builds are faster.
+- If `android/` was generated before the variant setup, run once `APP_VARIANT=development npx expo prebuild --clean`.
+- `.env.example` documents the PostHog variables; `EXPO_PUBLIC_POSTHOG_DEV=1` enables analytics in development.
 
-> ⚠️ Este app usa `react-native-vision-camera` e `@react-native-ml-kit/text-recognition` (módulos nativos customizados). **Ele não roda no Expo Go da Play Store.** É preciso gerar um _development build_ (um "Expo Go" próprio com esses binários embutidos) — o passo 4 abaixo faz isso automaticamente.
-
-### Passo 1 — Preparar o celular (só uma vez)
-
-1. **Configurações → Sobre o telefone**.
-2. Toque **7 vezes** em "Número da versão" até aparecer _"Você agora é um desenvolvedor"_.
-3. **Configurações → Sistema → Opções do desenvolvedor**.
-4. Ative **Depuração USB**.
-
-> **Fabricantes:**
->
-> - **Xiaomi/Redmi/POCO (MIUI/HyperOS):** ative também **"Instalar via USB"** e faça login na conta Mi se pedir. Pode ser preciso desligar "Otimização MIUI".
-> - **Samsung:** ative "Depuração USB"; "Instalação via USB" libera após conectar o cabo.
-> - **Motorola/Asus:** só a depuração USB.
-
-### Passo 2 — Conectar por cabo USB
-
-1. Use um **cabo de dados** (cabo só-carga não funciona).
-2. Na notificação USB do celular, escolha **"Transferência de arquivos / MTP"**.
-3. Aceite o popup **"Permitir depuração USB?"** marcando _"Sempre permitir deste computador"_.
-
-### Passo 3 — Confirmar que o Mac enxerga o aparelho
-
-Abra um **terminal novo** e rode:
+### Useful commands
 
 ```bash
-adb devices
+npx tsc --noEmit          # typecheck
+npx expo lint             # lint
+npm test                  # unit tests (node --test)
+npx expo-doctor           # dependency/config diagnosis
+npm run generate:data     # regenerate set codes + card names from Scryfall
 ```
 
-Esperado:
+## Credits & legal
 
-```
-List of devices attached
-R58M123456A     device
-```
-
-- **`unauthorized`** → aceite o popup no celular.
-- **lista vazia** → verifique cabo/modo USB.
-- **`adb: command not found`** → `source ~/.zshrc` ou use `~/Library/Android/sdk/platform-tools/adb devices`.
-
-### Passo 4 — Buildar e instalar no aparelho
-
-```bash
-cd <caminho-do-projeto>/mtg-scanner
-npm run android
-```
-
-O que acontece na primeira vez:
-
-1. Compila o app nativo com Gradle **já com `vision-camera` + ML Kit** embutidos.
-2. Instala o APK de desenvolvimento no celular via `adb install`.
-3. Sobe o Metro bundler e abre o app.
-
-> 🧩 **Variantes do app:** o script `npm run android` roda com `APP_VARIANT=development`, então o app local é instalado como **MTG Scanner (Dev)** (`com.mtgscanner.app.dev`, scheme `mtgscanner-dev`). Ele convive no aparelho com os builds de preview (`com.mtgscanner.app.preview`) e produção (`com.mtgscanner.app`) — cada variante tem seu próprio banco SQLite.
-> Se a pasta `android/` já foi gerada antes da configuração de variantes (`app.config.js`), rode uma vez `APP_VARIANT=development npx expo prebuild --clean`.
-> Se o app antigo `com.mtgscanner.app` assinado em debug ainda estiver instalado (de antes das variantes), remova uma vez com `adb uninstall com.mtgscanner.app` — ele conflita com o APK de preview/produção.
->
-> ⏳ **A primeira build demora** (5–15 min): o Gradle baixa dependências e compila o C++ do vision-camera/Nitro + ML Kit. Builds seguintes são rápidas.
-> Com mais de um aparelho/emulador: `npm run android -- --device`.
-> **Dica:** feche o emulador antes para ele não aparecer na lista.
-
-### Passo 5 — No dia a dia (após instalar uma vez)
-
-Para mudanças de JavaScript/TypeScript **não é preciso recompilar**:
-
-```bash
-cd <caminho-do-projeto>/mtg-scanner
-npm run start
-```
-
-Escaneie o QR Code com o app **MTG Scanner (Dev)** (ou pressione `a`). Cada `Ctrl+S` atualiza na hora (Fast Refresh).
-
-> Rode `npm run android` de novo **somente** quando mudar algo nativo (nova lib nativa, permissão no `app.json`, ícone/splash).
-
-### Opcional — Sem cabo (Wireless debugging, Android 11+)
-
-1. Celular e Mac na **mesma rede Wi-Fi**.
-2. Celular: **Opções do desenvolvedor → Depuração sem fio → Emparelhar dispositivo com código**.
-3. No Mac:
-   ```bash
-   adb pair <IP>:<PORTA_EMPAREILHAMENTO>   # código de 6 dígitos do celular
-   adb connect <IP>:<PORTA_DEPURACAO>
-   adb devices
-   ```
-
----
-
-## Solução de problemas
-
-| Sintoma                                    | Causa / Solução                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`       | Mesmo `package` assinado com chave diferente. Dev local usa `com.mtgscanner.app.dev`, então convive com preview/produção. Se sobrou o app antigo `com.mtgscanner.app` em debug, rode `adb uninstall com.mtgscanner.app`. Preview e produção compartilham `com.mtgscanner.app` e a mesma chave do EAS: um substitui o outro. |
-| App abre e fecha / "Unable to load script" | Metro não está rodando. Rode `npm run start` e reconecte.                            |
-| Build falha com erro de Java               | Confirme `java -version` → deve ser 17 (Zulu).                                       |
-| `device offline`                           | Reconecte o cabo e rode `adb kill-server && adb start-server`.                       |
-| Xiaomi: `INSTALL_FAILED_USER_RESTRICTED`   | Ative "Instalar via USB" nas opções de desenvolvedor.                                |
-
----
-
-## Comandos úteis
-
-```bash
-npx tsc --noEmit    # typecheck
-npx expo lint       # lint
-npm test            # testes de unidade (node --test)
-npx expo-doctor     # diagnostica dependências/config
-```
-
-## Release (produção)
-
-Passo a passo de build e publicação na Play Store / App Store (EAS, env vars,
-credenciais, versionamento): [`docs/release.md`](./docs/release.md).
-
-## OCR
-
-O ML Kit não é o gargalo: o pipeline de imagem era. A foto é recortada na
-mesma região do guia amarelo (moldura × escala), em até cinco variantes, com
-JPEG e decodificação limitada; leituras frouxas só são aceitas quando dois
-recortes concordam; a sigla é validada contra a lista real de edições e todas
-as hipóteses vão numa única chamada à Scryfall.
-
-- Documentação do pipeline, métrica e limitações: [`docs/ocr-pipeline.md`](docs/ocr-pipeline.md)
-- Corpus de fotos + replay (só em dev): painel **Debug OCR** → **Salvar** / **Replay**
-- Regenerar as listas da Scryfall: `npm run generate:sets` e
-  `npm run generate:cards` (ou `npm run generate:data` para as duas)
-
-Antes de mudar recorte, resolução ou parser, rode `npm test` e o replay do
-corpus: a métrica é "impressão exata na primeira tentativa", não "achou texto".
-
-# TODOs
-
-- [x] ajustar fonte
-  - a combinação de fontes não está muito boa para o que o app quer passar
-  - tem que ser algo mais amigável, mais de jogo e que combine um com outro
-  - tem basicamente 2 fontes, a mais título e a que é usada para o resto
-- [x] criar um dark mode (bem contrastado com o quemos no momento de light mode)
-  - o esquema de cores está legal
-- [ ] gerar novo build do app para fazer um release de verdade (seguir [`docs/release.md`](./docs/release.md))
+- Card data, prices, and images: [Scryfall](https://scryfall.com)
+- Typography: Clash Display (Indian Type Foundry / Fontshare, ITF Free Font License) and Zen Kaku Gothic New (Google Fonts, SIL Open Font License)
+- Magic: The Gathering is a trademark of Wizards of the Coast. This app is not affiliated with, endorsed or sponsored by Wizards of the Coast.

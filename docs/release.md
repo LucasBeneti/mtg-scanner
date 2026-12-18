@@ -1,64 +1,59 @@
-# Release de produção (EAS / App Store / Play Store)
+# Production release (EAS / App Store / Play Store)
 
-Referência para gerar e publicar o build de produção. O projeto usa **CNG**
-(`android/` e `ios/` são gerados e ficam no `.gitignore`): o EAS roda `prebuild`
-no servidor a partir do `app.json` + `app.config.js`. Nunca edite pastas nativas à mão.
+Reference for building and publishing production builds. The project uses
+**CNG** (`android/` and `ios/` are generated and gitignored): EAS runs `prebuild`
+on the server from `app.json` + `app.config.js`. Never edit native folders by
+hand.
 
-## Estado atual da configuração
+## Build profiles and app variants
 
-| Item | Onde | Situação |
-| --- | --- | --- |
-| Perfis de build (`development`, `preview`, `production`) | `eas.json` | ✅ `production` usa `environment: "production"`, `distribution: "internal"` e `android.buildType: "apk"` (APK instalável via link/QR) |
-| Projeto linkado ao EAS | `app.json` → `extra.eas.projectId` | ✅ |
-| Identificadores | `app.json` + `app.config.js` → variantes por `APP_VARIANT` (ver abaixo) | ✅ |
-| CI que dispara build | `.github/workflows/eas-preview.yml`, `.github/workflows/eas-production.yml` | ✅ Perfis `preview` e `production` (ambos Android) |
-| Env vars no EAS | ambiente `production` do EAS | ❌ Configurar no primeiro release (ver abaixo) |
-| `versionCode` / `buildNumber` | `app.json` / `eas.json` | ❌ Não definidos; decidir `appVersionSource` antes do primeiro release |
-| Credenciais de assinatura | cofre remoto do EAS (padrão) | ⚠️ Keystore Android é gerado no primeiro build; iOS exige conta Apple Developer |
-| Bloco `submit` | `eas.json` | ❌ Não existe; configurar na primeira publicação |
+`eas.json` defines three profiles:
 
-## Variantes do app (dev / preview / produção)
+| Profile       | Distribution          | Environment   | Variant                   | Android output |
+| ------------- | --------------------- | ------------- | ------------------------- | -------------- |
+| `development` | internal (dev client) | `development` | `APP_VARIANT=development` | APK            |
+| `preview`     | internal              | `preview`     | `APP_VARIANT=preview`     | APK            |
+| `production`  | internal              | `production`  | none (store identity)     | APK            |
 
-`app.config.js` lê `APP_VARIANT` e sobrescreve `android.package`, `scheme` e o
-nome exibido, para que builds de desenvolvimento, preview e produção possam
-ficar instalados ao mesmo tempo no mesmo aparelho (cada um com seu banco SQLite):
+`app.config.js` reads `APP_VARIANT` and overrides `android.package`, `scheme`,
+and displayed name, so development, preview, and production builds can be
+installed side by side on the same device (each with its own SQLite database):
 
-| Variante | `APP_VARIANT` | `android.package` | `scheme` | Nome | `ios.bundleIdentifier` |
-| --- | --- | --- | --- | --- | --- |
-| Development (local e perfil EAS `development`) | `development` | `com.mtgscanner.app.dev` | `mtgscanner-dev` | MTG Scanner (Dev) | `com.mtgscanner.app` |
-| Preview (perfil EAS `preview`) | `preview` | `com.mtgscanner.app.preview` | `mtgscanner-preview` | MTG Scanner (Preview) | `com.mtgscanner.app` |
-| Produção (perfil EAS `production`) | não definido | `com.mtgscanner.app` | `mtgscanner` | MTG Scanner | `com.mtgscanner.app` |
+| Variant                                           | `APP_VARIANT` | `android.package`            | `scheme`             | Name                  | `ios.bundleIdentifier` |
+| ------------------------------------------------- | ------------- | ---------------------------- | -------------------- | --------------------- | ---------------------- |
+| Development (local and EAS `development` profile) | `development` | `com.mtgscanner.app.dev`     | `mtgscanner-dev`     | MTG Scanner (Dev)     | `com.mtgscanner.app`   |
+| Preview (EAS `preview` profile)                   | `preview`     | `com.mtgscanner.app.preview` | `mtgscanner-preview` | MTG Scanner (Preview) | `com.mtgscanner.app`   |
+| Production (EAS `production` profile)             | unset         | `com.mtgscanner.app`         | `mtgscanner`         | MTG Scanner           | `com.mtgscanner.app`   |
 
-- `eas.json` define `env.APP_VARIANT` nos perfis `development` e `preview`;
-  `production` não define nada e mantém o identificador de loja.
-- Os scripts locais (`npm run start`, `npm run android`, `npm run ios`) já rodam
-  com `APP_VARIANT=development`.
-- Só o Android é separado por variante; `ios.bundleIdentifier` continua o mesmo
-  para todas (preview e produção iOS ainda colidem entre si).
-- `com.mtgscanner.app.dev` e `com.mtgscanner.app.preview` são **application IDs
-  novos**: o EAS cria um keystore Android próprio para cada um no primeiro build
-  (rode o primeiro build interativo ou `eas credentials --platform android`).
-  O keystore e a identidade de loja de `com.mtgscanner.app` (produção) não mudam.
-- `android/` e `ios/` locais são gerados com o `APP_VARIANT` do momento: se a
-  pasta `android/` já existia antes das variantes, rode uma vez
+- Local scripts (`npm run start`, `npm run android`, `npm run ios`) already run
+  with `APP_VARIANT=development`.
+- Only Android is split per variant; `ios.bundleIdentifier` stays the same for
+  all of them (preview and production iOS collide).
+- `com.mtgscanner.app.dev` and `com.mtgscanner.app.preview` are **new
+  application IDs**: EAS creates a dedicated Android keystore for each on its
+  first build (run an interactive first build or
+  `eas credentials --platform android`). The store identity and keystore of
+  `com.mtgscanner.app` (production) are unchanged.
+- Local `android/` and `ios/` folders are generated with the `APP_VARIANT` of
+  the moment: if `android/` already existed before the variants, run once
   `APP_VARIANT=development npx expo prebuild --clean`.
-- No aparelho, um build **preview** e um **production** (ambos
-  `com.mtgscanner.app`, mesma chave do EAS) substituem um ao outro; o build local
-  de dev (`com.mtgscanner.app.dev`) convive com ambos. Se sobrou o app antigo
-  `com.mtgscanner.app` assinado em debug, remova uma vez:
+- On the device, a **preview** and a **production** build (both
+  `com.mtgscanner.app`, same EAS key) replace each other; the local dev build
+  (`com.mtgscanner.app.dev`) coexists with both. If an old debug-signed
+  `com.mtgscanner.app` app is still installed, remove it once:
   `adb uninstall com.mtgscanner.app`.
 
-## Setup único (só na primeira vez)
+## EAS configuration
 
-### 1. Env vars de produção no EAS
+### Environment variables
 
-`.env*.local` está no `.gitignore`, e o EAS só envia arquivos versionados —
-portanto o build de produção **não lê** o `.env.local`. Sem isso, o analytics
-fica desligado em silêncio (`src/services/analytics.ts` checa
+`.env*.local` is gitignored, and EAS only uploads versioned files — so
+production builds **do not read** `.env.local`. Without the key, analytics is
+silently disabled (`src/services/analytics.ts` checks
 `Boolean(EXPO_PUBLIC_POSTHOG_API_KEY)`).
 
-O perfil `production` já aponta para o ambiente `production` do EAS; basta
-populá-lo:
+The `production` profile points to the EAS `production` environment; populate
+it:
 
 ```bash
 npx eas-cli@latest env:create --environment production \
@@ -67,150 +62,114 @@ npx eas-cli@latest env:create --environment production \
 npx eas-cli@latest env:create --environment production \
   --name EXPO_PUBLIC_POSTHOG_HOST --value https://us.i.posthog.com --visibility plaintext
 
-npx eas-cli@latest env:list --environment production   # conferir
+npx eas-cli@latest env:list --environment production   # verify
 ```
 
-- A chave `phc_` é pública/write-only: `plaintext` é o correto. Nunca colocar
-  Personal API Key aqui.
-- Não definir `EXPO_PUBLIC_POSTHOG_DEV` em produção (em release `__DEV__` é
-  `false`, então o flag nem teria efeito).
-- Opcional: replicar as variáveis no ambiente `preview` para medir builds de
-  preview.
+- The `phc_` key is public/write-only: `plaintext` is correct. Never use a
+  Personal API Key here.
+- Do not set `EXPO_PUBLIC_POSTHOG_DEV` in production (in release `__DEV__` is
+  `false`, so the flag has no effect anyway).
+- Optional: replicate the variables in the `preview` environment to measure
+  preview builds.
 
-### 2. Versionamento
+### Versioning
 
-O `eas.json` não tem `cli.appVersionSource` nem `autoIncrement`. Fluxo
-recomendado (oficial do EAS): versão de desenvolvedor gerenciada remotamente.
+`eas.json` sets `cli.appVersionSource: "remote"` and enables `autoIncrement` on
+the `production` profile: EAS manages `versionCode`/`buildNumber` remotely and
+increments them on each production build. The user-visible `expo.version` in
+`app.json` remains manual — bump it on each release (e.g., `1.0.0` → `1.1.0`).
 
-```jsonc
-{
-  "cli": { "appVersionSource": "remote" },
-  "build": {
-    // development / preview sem mudanças
-    "production": {
-      "distribution": "internal",
-      "environment": "production",
-      "autoIncrement": true,
-      "android": { "buildType": "apk" }
-    }
-  }
-}
-```
+### Credentials
 
-Com `remote`, o EAS inicia o `versionCode`/`buildNumber` em `1` e incrementa a
-cada build — evita o clássico rejeição por versionCode duplicado. A `version`
-visível ao usuário (`app.json` → `expo.version`) continua manual: suba-a a cada
-release (ex.: `1.0.0` → `1.1.0`).
+- **Android:** with no local `credentials.json`, the default is the EAS remote
+  vault. The first build generates the production keystore. To resolve before
+  (or run CI without interaction):
+  `npx eas-cli@latest credentials --platform android`. Each variant application
+  ID (`com.mtgscanner.app.dev` in the `development` profile,
+  `com.mtgscanner.app.preview` in `preview`) has its own keystore, generated on
+  the first build of that profile.
+- **iOS:** requires an active **Apple Developer Program** and the app created in
+  App Store Connect with bundle `com.mtgscanner.app`. The first iOS build is
+  interactive (Apple login + 2FA).
 
-### 3. Credenciais
+### CI
 
-- **Android:** sem `credentials.json` local, o padrão é o cofre remoto do EAS.
-  No primeiro build ele gera o keystore de produção. Para resolver antes
-  (ou rodar CI sem interação): `npx eas-cli@latest credentials --platform android`.
-  Cada application ID de variante (`com.mtgscanner.app.dev` no perfil
-  `development`, `com.mtgscanner.app.preview` no `preview`) tem o seu próprio
-  keystore, gerado no primeiro build daquele perfil.
-- **iOS:** exige **Apple Developer Program** ativo e o app criado no
-  App Store Connect com o bundle `com.mtgscanner.app`. O primeiro build iOS é
-  interativo (login + 2FA na Apple).
+`.github/workflows/eas-preview.yml` and
+`.github/workflows/eas-production.yml` are manual `workflow_dispatch` workflows
+that trigger Android builds in EAS (`--no-wait`). They require an `EXPO_TOKEN`
+secret in GitHub (create it in Expo account settings). Environment variables
+come from the EAS environment, not from the secret.
 
-### 4. Bloco `submit` (na hora de publicar)
-
-> Hoje o perfil `production` é **internal** (APK + link/QR de instalação), não
-> um artefato de loja. Para publicar de fato no Play/App Store, troque o perfil
-> `production` de volta para `distribution: "store"` e
-> `android.buildType: "app-bundle"` (ou crie um perfil separado para loja).
-
-Adicionar ao `eas.json` quando for publicar de fato:
-
-```jsonc
-"submit": {
-  "production": {
-    "android": { "track": "internal" },
-    "ios": { "appleTeamId": "XXXXXXXXXX" }
-  }
-}
-```
-
-- **Android:** app precisa existir no Play Console com o mesmo package, e o
-  primeiro upload precisa ser manual pela UI (a API do Play não cria app novo).
-  Depois disso `eas submit` funciona com service account key ou credenciais no
-  cofre do Expo.
-- **iOS:** `appleId` + `ascAppId` + `appleTeamId`, ou uma ASC API Key (.p8).
-
-## Checklist por release
+## Release checklist
 
 ```bash
 npx tsc --noEmit            # typecheck
 npx expo lint               # lint
-npm test                    # testes de unidade
-npx expo-doctor             # diagnóstico de dependências/config
-npx expo install --check    # versões compatíveis com o SDK (não usar --fix às cegas)
-npx expo config --type public  # conferir o app.json resolvido
-git status                  # ideal: árvore limpa antes do build
+npm test                    # unit tests
+npx expo-doctor             # dependency/config diagnosis
+npx expo install --check    # SDK-compatible versions (do not --fix blindly)
+npx expo config --type public  # check resolved app.json
+git status                  # ideally: clean tree before the build
 ```
 
-Depois, subir a `version` no `app.json` (se mudou), commitar e buildar:
+Then bump `version` in `app.json` (if it changed), commit, and build:
 
 ```bash
-npx eas-cli@latest build --platform android --profile production   # gera .apk interno
-npx eas-cli@latest build --platform ios --profile production       # ad hoc (exige Apple Dev + device:create)
-# ou --platform all
+npx eas-cli@latest build --platform android --profile production   # internal APK
+npx eas-cli@latest build --platform ios --profile production       # ad hoc (requires Apple Dev + device:create)
+# or --platform all
 ```
 
-Instalar build interno (`production` é `internal`): abra a página do build no
-Expo dashboard → seção **Build artifact** → **Install** / QR code / link
-compartilhável, ou baixe o `.apk` e rode `adb install caminho/arquivo.apk`.
-No aparelho, builds `preview` e `production` usam o mesmo `com.mtgscanner.app` e
-a mesma chave do EAS, então um substitui o outro; o app local de dev
-(`com.mtgscanner.app.dev`) não é afetado. Se ainda houver um app antigo
-`com.mtgscanner.app` assinado em debug, remova uma vez:
-`adb uninstall com.mtgscanner.app`.
+The production profile is currently `distribution: "internal"` (installable
+APK, not a store artifact). To install a build: open the build page in the Expo
+dashboard → **Build artifact** → **Install** / QR code / share link, or download
+the `.apk` and run `adb install path/to/file.apk`.
 
-Publicar (somente com perfil de loja — ver aviso na seção 4):
+## Publishing to stores
+
+To publish an actual store artifact, switch the `production` profile to
+`distribution: "store"` and `android.buildType: "app-bundle"` (or create a
+dedicated store profile), and add a `submit` block to `eas.json`
+(`android.track`, `ios.appleTeamId`). The Android app must already exist in the
+Play Console and the first upload is manual; iOS needs Apple credentials
+(`appleId`/`ascAppId`/`appleTeamId` or an ASC API key). After that:
 
 ```bash
 npx eas-cli@latest submit --platform android --profile production
 npx eas-cli@latest submit --platform ios --profile production
 ```
 
-Para CI sem interação: criar um token em expo.dev → secret `EXPO_TOKEN` no
-GitHub e um workflow análogo ao `eas-preview.yml` trocando o perfil para
-`production`. As env vars continuam vindo do ambiente `production` configurado
-no EAS, não do secret.
+## Project-specific decisions
 
-## Decisões específicas deste projeto (revisar antes do release)
+- **`buildArchs: ["arm64-v8a"]`** (`app.json`, `expo-build-properties`): AAB/APK
+  contains only 64-bit ARM binaries. Fine for Play (64-bit is mandatory) and
+  modern devices, but the artifact does not run on x86_64 emulators or 32-bit
+  devices.
+- **`enableMinifyInReleaseBuilds: false`**: release has no R8 → larger AAB,
+  no obfuscation. Not blocking, but consider `true` and validating in a
+  `preview` APK first: vision-camera, Nitro, and ML Kit sometimes need extra
+  ProGuard rules.
+- **`expo-dev-client` in `dependencies`**: inert in release, but it is a dev
+  dependency — move it to `devDependencies` when time allows.
+- **No OTA configured**: no `updates`/`runtimeVersion`/`channel` in `app.json`
+  and no `channel` in profiles. If `eas update` is ever used, configure all
+  three (and review the `runtimeVersion` policy).
 
-- **`buildArchs: ["arm64-v8a"]`** (`app.json`, `expo-build-properties`): o AAB/APK
-  só tem binário 64-bit ARM. Ok para a Play (64-bit é obrigatório; o Play gera
-  os splits) e para aparelhos modernos, mas o artefato não roda em emulador
-  x86_64 nem em aparelhos 32-bit.
-- **`enableMinifyInReleaseBuilds: false`**: release sem R8 → AAB maior e sem
-  ofuscação. Não bloqueia, mas considerar `true` e validar num build `preview`
-  (`apk`) antes: vision-camera, Nitro e ML Kit às vezes exigem regras de
-  ProGuard extras.
-- **`expo-dev-client` em `dependencies`**: inerte em release, mas é dependência
-  de dev — mover para `devDependencies` quando sobrar tempo.
-- **Sem OTA configurado**: não há `updates`/`runtimeVersion`/`channel` no
-  `app.json` nem `channel` nos perfis. Se um dia usar `eas update`, configurar
-  os três (e revisar a política de `runtimeVersion`).
+## Common problems
 
-## Problemas comuns
+| Symptom                                        | Cause / fix                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App installed but no PostHog events            | `EXPO_PUBLIC_POSTHOG_API_KEY` missing from the EAS `production` environment (`.env.local` does not go into the build). Check `env:list`.                                                                                                                                                                          |
+| Play rejects duplicate `versionCode`           | Ensure `appVersionSource: "remote"` and `production.autoIncrement: true` (both set in `eas.json`); bump `expo.version` in `app.json` manually per release.                                                                                                                                                        |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` on device | Same `package` signed with a different key. Local dev uses `com.mtgscanner.app.dev` (coexists with preview/production); if an old debug `com.mtgscanner.app` app remains, run `adb uninstall com.mtgscanner.app`. Preview and production share `com.mtgscanner.app` and the same EAS key: one replaces the other. |
+| iOS build asks for login/2FA                   | Normal on the first build: Apple credentials are not in the EAS vault yet.                                                                                                                                                                                                                                        |
 
-| Sintoma | Causa / Solução |
-| --- | --- |
-| App instalado mas sem eventos no PostHog | Env var `EXPO_PUBLIC_POSTHOG_API_KEY` ausente no ambiente `production` do EAS (`.env.local` não vai para o build). Ver `env:list`. |
-| Rejeição do Play por `versionCode` duplicado | Sem `autoIncrement`/`appVersionSource: remote`. Ver seção Versionamento. |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` no device | Mesmo `package` assinado com chave diferente. Dev local usa `com.mtgscanner.app.dev` (convive com preview/produção); se sobrou o app antigo `com.mtgscanner.app` em debug, rode `adb uninstall com.mtgscanner.app`. Ver Variantes do app. |
-| Build iOS pede login/2FA | Normal no primeiro build: credenciais Apple ainda não estão no cofre do EAS. |
-| EAS CLI avisa sobre `appVersionSource` | Config `cli.appVersionSource` ausente no `eas.json` — vai se tornar obrigatória. |
+## References
 
-## Referências
-
-- [Configuração do eas.json](https://docs.expo.dev/eas/json/)
+- [eas.json configuration](https://docs.expo.dev/eas/json/)
 - [App config](https://docs.expo.dev/workflow/configuration/)
-- [Múltiplas variantes do app](https://docs.expo.dev/tutorial/eas/multiple-app-variants/)
-- [Environment variables no EAS](https://docs.expo.dev/eas/environment-variables/)
+- [Multiple app variants](https://docs.expo.dev/tutorial/eas/multiple-app-variants/)
+- [Environment variables in EAS](https://docs.expo.dev/eas/environment-variables/)
 - [App version management](https://docs.expo.dev/build-reference/app-versions/)
 - [App signing](https://docs.expo.dev/app-signing/introduction/)
 - [Submit to app stores](https://docs.expo.dev/submit/introduction/)
