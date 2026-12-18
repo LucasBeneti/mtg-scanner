@@ -48,7 +48,7 @@ Aplicativo mobile (Android-first, preparado para iOS) para identificar cartas de
 - A Project API Key `phc_...` é pública e write-only: pode ficar no bundle. Nunca use uma Personal API Key.
 - O wrapper fica em `src/services/analytics.ts`. Importe `track`/`screen` de lá; não importe `posthog-react-native` direto nas telas.
 - Session replay grava apenas telas fora do scanner e em ~20% dos launches; a câmera é sempre excluída. Requer "Record user sessions" ligado no projeto do PostHog.
-- `posthog-react-native` e `@posthog/react-native-plugin` têm código nativo: após instalar, rode `npx expo run:android` de novo.
+- `posthog-react-native` e `@posthog/react-native-plugin` têm código nativo: após instalar, rode `npm run android` de novo.
 
 ---
 
@@ -115,7 +115,7 @@ R58M123456A     device
 
 ```bash
 cd <caminho-do-projeto>/mtg-scanner
-npx expo run:android
+npm run android
 ```
 
 O que acontece na primeira vez:
@@ -124,8 +124,12 @@ O que acontece na primeira vez:
 2. Instala o APK de desenvolvimento no celular via `adb install`.
 3. Sobe o Metro bundler e abre o app.
 
+> 🧩 **Variantes do app:** o script `npm run android` roda com `APP_VARIANT=development`, então o app local é instalado como **MTG Scanner (Dev)** (`com.mtgscanner.app.dev`, scheme `mtgscanner-dev`). Ele convive no aparelho com os builds de preview (`com.mtgscanner.app.preview`) e produção (`com.mtgscanner.app`) — cada variante tem seu próprio banco SQLite.
+> Se a pasta `android/` já foi gerada antes da configuração de variantes (`app.config.js`), rode uma vez `APP_VARIANT=development npx expo prebuild --clean`.
+> Se o app antigo `com.mtgscanner.app` assinado em debug ainda estiver instalado (de antes das variantes), remova uma vez com `adb uninstall com.mtgscanner.app` — ele conflita com o APK de preview/produção.
+>
 > ⏳ **A primeira build demora** (5–15 min): o Gradle baixa dependências e compila o C++ do vision-camera/Nitro + ML Kit. Builds seguintes são rápidas.
-> Com mais de um aparelho/emulador: `npx expo run:android --device`.
+> Com mais de um aparelho/emulador: `npm run android -- --device`.
 > **Dica:** feche o emulador antes para ele não aparecer na lista.
 
 ### Passo 5 — No dia a dia (após instalar uma vez)
@@ -134,12 +138,12 @@ Para mudanças de JavaScript/TypeScript **não é preciso recompilar**:
 
 ```bash
 cd <caminho-do-projeto>/mtg-scanner
-npx expo start --dev-client
+npm run start
 ```
 
-Escaneie o QR Code com o app **MTG Scanner** (ou pressione `a`). Cada `Ctrl+S` atualiza na hora (Fast Refresh).
+Escaneie o QR Code com o app **MTG Scanner (Dev)** (ou pressione `a`). Cada `Ctrl+S` atualiza na hora (Fast Refresh).
 
-> Rode `npx expo run:android` de novo **somente** quando mudar algo nativo (nova lib nativa, permissão no `app.json`, ícone/splash).
+> Rode `npm run android` de novo **somente** quando mudar algo nativo (nova lib nativa, permissão no `app.json`, ícone/splash).
 
 ### Opcional — Sem cabo (Wireless debugging, Android 11+)
 
@@ -158,8 +162,8 @@ Escaneie o QR Code com o app **MTG Scanner** (ou pressione `a`). Cada `Ctrl+S` a
 
 | Sintoma                                    | Causa / Solução                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`       | App com mesmo `package` assinado diferente. Rode `adb uninstall com.mtgscanner.app`. |
-| App abre e fecha / "Unable to load script" | Metro não está rodando. Rode `npx expo start --dev-client` e reconecte.              |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`       | Mesmo `package` assinado com chave diferente. Dev local usa `com.mtgscanner.app.dev`, então convive com preview/produção. Se sobrou o app antigo `com.mtgscanner.app` em debug, rode `adb uninstall com.mtgscanner.app`. Preview e produção compartilham `com.mtgscanner.app` e a mesma chave do EAS: um substitui o outro. |
+| App abre e fecha / "Unable to load script" | Metro não está rodando. Rode `npm run start` e reconecte.                            |
 | Build falha com erro de Java               | Confirme `java -version` → deve ser 17 (Zulu).                                       |
 | `device offline`                           | Reconecte o cabo e rode `adb kill-server && adb start-server`.                       |
 | Xiaomi: `INSTALL_FAILED_USER_RESTRICTED`   | Ative "Instalar via USB" nas opções de desenvolvedor.                                |
