@@ -8,10 +8,10 @@ no servidor a partir do `app.json`. Nunca edite pastas nativas à mão.
 
 | Item | Onde | Situação |
 | --- | --- | --- |
-| Perfis de build (`development`, `preview`, `production`) | `eas.json` | ✅ `production` usa `environment: "production"` e `android.buildType: "app-bundle"` (AAB) |
+| Perfis de build (`development`, `preview`, `production`) | `eas.json` | ✅ `production` usa `environment: "production"`, `distribution: "internal"` e `android.buildType: "apk"` (APK instalável via link/QR) |
 | Projeto linkado ao EAS | `app.json` → `extra.eas.projectId` | ✅ |
 | Identificadores | `app.json` → `android.package` / `ios.bundleIdentifier` (`com.mtgscanner.app`) | ✅ |
-| CI que dispara build | `.github/workflows/eas-preview.yml` | ⚠️ Só o perfil `preview`; produção é disparada à mão |
+| CI que dispara build | `.github/workflows/eas-preview.yml`, `.github/workflows/eas-production.yml` | ✅ Perfis `preview` e `production` (ambos Android) |
 | Env vars no EAS | ambiente `production` do EAS | ❌ Configurar no primeiro release (ver abaixo) |
 | `versionCode` / `buildNumber` | `app.json` / `eas.json` | ❌ Não definidos; decidir `appVersionSource` antes do primeiro release |
 | Credenciais de assinatura | cofre remoto do EAS (padrão) | ⚠️ Keystore Android é gerado no primeiro build; iOS exige conta Apple Developer |
@@ -57,9 +57,10 @@ recomendado (oficial do EAS): versão de desenvolvedor gerenciada remotamente.
   "build": {
     // development / preview sem mudanças
     "production": {
+      "distribution": "internal",
       "environment": "production",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": { "buildType": "apk" }
     }
   }
 }
@@ -80,6 +81,11 @@ release (ex.: `1.0.0` → `1.1.0`).
   interativo (login + 2FA na Apple).
 
 ### 4. Bloco `submit` (na hora de publicar)
+
+> Hoje o perfil `production` é **internal** (APK + link/QR de instalação), não
+> um artefato de loja. Para publicar de fato no Play/App Store, troque o perfil
+> `production` de volta para `distribution: "store"` e
+> `android.buildType: "app-bundle"` (ou crie um perfil separado para loja).
 
 Adicionar ao `eas.json` quando for publicar de fato:
 
@@ -113,12 +119,18 @@ git status                  # ideal: árvore limpa antes do build
 Depois, subir a `version` no `app.json` (se mudou), commitar e buildar:
 
 ```bash
-npx eas-cli@latest build --platform android --profile production   # gera .aab
-npx eas-cli@latest build --platform ios --profile production       # exige Apple Dev
+npx eas-cli@latest build --platform android --profile production   # gera .apk interno
+npx eas-cli@latest build --platform ios --profile production       # ad hoc (exige Apple Dev + device:create)
 # ou --platform all
 ```
 
-Publicar:
+Instalar build interno (`production` é `internal`): abra a página do build no
+Expo dashboard → seção **Build artifact** → **Install** / QR code / link
+compartilhável, ou baixe o `.apk` e rode `adb install caminho/arquivo.apk`.
+Antes de instalar num aparelho que já tem o app, se a assinatura for diferente:
+`adb uninstall com.mtgscanner.app`.
+
+Publicar (somente com perfil de loja — ver aviso na seção 4):
 
 ```bash
 npx eas-cli@latest submit --platform android --profile production
@@ -132,10 +144,10 @@ no EAS, não do secret.
 
 ## Decisões específicas deste projeto (revisar antes do release)
 
-- **`buildArchs: ["arm64-v8a"]`** (`app.json`, `expo-build-properties`): o AAB
+- **`buildArchs: ["arm64-v8a"]`** (`app.json`, `expo-build-properties`): o AAB/APK
   só tem binário 64-bit ARM. Ok para a Play (64-bit é obrigatório; o Play gera
-  os splits), mas o artefato não roda em emulador x86_64 nem em aparelhos
-  32-bit.
+  os splits) e para aparelhos modernos, mas o artefato não roda em emulador
+  x86_64 nem em aparelhos 32-bit.
 - **`enableMinifyInReleaseBuilds: false`**: release sem R8 → AAB maior e sem
   ofuscação. Não bloqueia, mas considerar `true` e validar num build `preview`
   (`apk`) antes: vision-camera, Nitro e ML Kit às vezes exigem regras de

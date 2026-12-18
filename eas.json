@@ -13,9 +13,10 @@
       "android": { "buildType": "apk" }
     },
     "production": {
+      "distribution": "internal",
       "environment": "production",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": { "buildType": "apk" }
     }
   }
 }
