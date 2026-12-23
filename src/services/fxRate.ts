@@ -1,15 +1,13 @@
-import { getSetting, setSetting } from './settingsRepository';
 import {
   createLoadResult,
   shouldUseCachedRate,
   type FxLoadResult,
   type FxRate,
 } from './fxRatePolicy';
+import { persistCachedRate, readCachedRate } from './fxPreferences';
 
 export { FX_TTL_MS, isExpired } from './fxRatePolicy';
 export type { FxLoadResult, FxOrigin, FxRate, FxSource } from './fxRatePolicy';
-
-export const FX_SETTING_KEY = 'fx:usd-brl';
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
@@ -105,22 +103,6 @@ const PROVIDERS: (() => Promise<FxRate>)[] = [
   fetchFromAwesomeApi,
 ];
 
-export async function getCachedRate(): Promise<FxRate | null> {
-  const cached = await getSetting<FxRate>(FX_SETTING_KEY);
-
-  if (
-    !cached ||
-    typeof cached.rateMicros !== 'number' ||
-    !Number.isFinite(cached.rateMicros) ||
-    cached.rateMicros <= 0 ||
-    typeof cached.fetchedAt !== 'number'
-  ) {
-    return null;
-  }
-
-  return cached;
-}
-
 let inFlight: Promise<FxLoadResult> | null = null;
 
 export function loadRate(
@@ -130,7 +112,7 @@ export function loadRate(
 
   const run = async (): Promise<FxLoadResult> => {
     try {
-      const cached = await getCachedRate();
+      const cached = readCachedRate();
       const now = Date.now();
 
       if (shouldUseCachedRate(cached, { force: options.force, now })) {
@@ -145,7 +127,7 @@ export function loadRate(
       for (const provider of PROVIDERS) {
         try {
           const rate = await provider();
-          await setSetting(FX_SETTING_KEY, rate);
+          await persistCachedRate(rate);
           return createLoadResult({
             rate,
             origin: 'network',

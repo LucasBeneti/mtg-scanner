@@ -10,16 +10,19 @@ import React, {
 import { AppState } from 'react-native';
 import { useAppT } from '../i18n/useAppT';
 import {
-  getCachedRate,
   isExpired,
   loadRate,
   type FxLoadResult,
   type FxRate,
 } from '../services/fxRate';
-import { getSetting, setSetting } from '../services/settingsRepository';
+import {
+  markLegacyMigrationComplete,
+  persistCachedRate,
+  persistCurrency,
+  readFxPreferencesSnapshot,
+  readLegacyFxPreferences,
+} from '../services/fxPreferences';
 import type { Currency } from '../types/currency';
-
-export const CURRENCY_SETTING_KEY = 'fx:display-currency';
 
 interface FxData {
   rate: FxRate | null;
@@ -43,15 +46,18 @@ const FxStatusContext = createContext<FxStatus | null>(null);
 
 export function FxRateProvider({ children }: { children: React.ReactNode }) {
   const t = useAppT();
-  const [rate, setRate] = useState<FxRate | null>(null);
-  const [currency, setCurrencyState] = useState<Currency>('USD');
+  const [initialPreferences] = useState(readFxPreferencesSnapshot);
+  const [rate, setRate] = useState<FxRate | null>(initialPreferences.rate);
+  const [currency, setCurrencyState] = useState<Currency>(
+    initialPreferences.currency,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorKey, setErrorKey] = useState<'errors.loadRate' | null>(null);
-  const [isStale, setIsStale] = useState(false);
+  const [isStale, setIsStale] = useState(initialPreferences.rateStale);
 
-  const rateRef = useRef<FxRate | null>(null);
-  const currencyRef = useRef<Currency>('USD');
+  const rateRef = useRef<FxRate | null>(initialPreferences.rate);
+  const currencyRef = useRef<Currency>(initialPreferences.currency);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -67,9 +73,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     setCurrencyState(next);
 
     if (persist) {
-      void setSetting(CURRENCY_SETTING_KEY, next).catch((saveError) =>
-        console.warn('[fx] failed to save currency', saveError),
-      );
+      persistCurrency(next);
     }
   }, []);
 
@@ -110,37 +114,45 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     let active = true;
 
     void (async () => {
-      try {
-        const [storedCurrency, cachedRate] = await Promise.all([
-          getSetting<Currency>(CURRENCY_SETTING_KEY),
-          getCachedRate(),
-        ]);
+      let currentCurrency = initialPreferences.currency;
+      let currentRate = initialPreferences.rate;
 
-        if (!active) return;
-
-        const initialCurrency: Currency =
-          storedCurrency === 'BRL' ? 'BRL' : 'USD';
-        applyCurrency(initialCurrency, false);
-
-        if (cachedRate) {
-          rateRef.current = cachedRate;
-          setRate(cachedRate);
-          setIsStale(isExpired(cachedRate, Date.now()));
-        }
-
-        if (initialCurrency === 'BRL' && isExpired(cachedRate, Date.now())) {
-          const loaded = await fetchRate();
+      if (!initialPreferences.legacyMigrated) {
+        try {
+          const legacy = await readLegacyFxPreferences();
 
           if (!active) return;
 
-          if (loaded == null && cachedRate == null) {
-            applyCurrency('USD', false);
+          if (!initialPreferences.hasStoredCurrency && legacy.currency) {
+            currentCurrency = legacy.currency;
+            applyCurrency(legacy.currency);
           }
-        }
-      } catch (bootError) {
-        console.warn('[fx] failed to initialize quote', bootError);
 
-        if (active) {
+          if (!initialPreferences.hasStoredRate && legacy.rate) {
+            currentRate = legacy.rate;
+            rateRef.current = legacy.rate;
+            setRate(legacy.rate);
+            setIsStale(isExpired(legacy.rate, Date.now()));
+            void persistCachedRate(legacy.rate);
+          }
+
+          markLegacyMigrationComplete();
+        } catch (migrationError) {
+          console.warn(
+            '[fx] failed to migrate legacy FX preferences',
+            migrationError,
+          );
+        }
+      }
+
+      if (!active) return;
+
+      if (currentCurrency === 'BRL' && isExpired(currentRate, Date.now())) {
+        const loaded = await fetchRate();
+
+        if (!active) return;
+
+        if (loaded == null && currentRate == null) {
           applyCurrency('USD', false);
         }
       }
@@ -149,7 +161,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [applyCurrency, fetchRate]);
+  }, [applyCurrency, fetchRate, initialPreferences]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

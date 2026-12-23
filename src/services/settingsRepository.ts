@@ -15,18 +15,3 @@ export async function getSetting<T>(key: string): Promise<T | null> {
     return null;
   }
 }
-
-export async function setSetting(key: string, value: unknown): Promise<void> {
-  const db = await getDatabase();
-
-  await db.runAsync(
-    `INSERT INTO settings (key, value, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET
-       value = excluded.value,
-       updated_at = excluded.updated_at`,
-    key,
-    JSON.stringify(value),
-    Date.now(),
-  );
-}
