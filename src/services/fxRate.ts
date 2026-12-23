@@ -1,8 +1,15 @@
 import { getSetting, setSetting } from './settingsRepository';
+import {
+  createLoadResult,
+  shouldUseCachedRate,
+  type FxLoadResult,
+  type FxRate,
+} from './fxRatePolicy';
+
+export { FX_TTL_MS, isExpired } from './fxRatePolicy';
+export type { FxLoadResult, FxOrigin, FxRate, FxSource } from './fxRatePolicy';
 
 export const FX_SETTING_KEY = 'fx:usd-brl';
-
-export const FX_TTL_MS = 24 * 60 * 60 * 1000;
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
@@ -12,15 +19,6 @@ const MAX_RATE = 50;
 const FRANKFURTER_URL =
   'https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL';
 const AWESOME_API_URL = 'https://economia.awesomeapi.com.br/json/last/USD-BRL';
-
-export type FxSource = 'frankfurter' | 'awesomeapi';
-
-export interface FxRate {
-  rateMicros: number;
-  rateDate: string | null;
-  fetchedAt: number;
-  source: FxSource;
-}
 
 interface FrankfurterResponse {
   date?: string;
@@ -123,36 +121,48 @@ export async function getCachedRate(): Promise<FxRate | null> {
   return cached;
 }
 
-let inFlight: Promise<FxRate | null> | null = null;
+let inFlight: Promise<FxLoadResult> | null = null;
 
 export function loadRate(
   options: { force?: boolean } = {},
-): Promise<FxRate | null> {
+): Promise<FxLoadResult> {
   if (inFlight) return inFlight;
 
-  const run = async (): Promise<FxRate | null> => {
+  const run = async (): Promise<FxLoadResult> => {
     try {
       const cached = await getCachedRate();
+      const now = Date.now();
 
-      if (
-        !options.force &&
-        cached &&
-        Date.now() - cached.fetchedAt < FX_TTL_MS
-      ) {
-        return cached;
+      if (shouldUseCachedRate(cached, { force: options.force, now })) {
+        return createLoadResult({
+          rate: cached,
+          origin: 'cache',
+          failed: false,
+          now,
+        });
       }
 
       for (const provider of PROVIDERS) {
         try {
           const rate = await provider();
           await setSetting(FX_SETTING_KEY, rate);
-          return rate;
+          return createLoadResult({
+            rate,
+            origin: 'network',
+            failed: false,
+            now: Date.now(),
+          });
         } catch (error) {
           console.warn('[fx] quote provider failed', error);
         }
       }
 
-      return cached;
+      return createLoadResult({
+        rate: cached,
+        origin: cached ? 'cache' : 'none',
+        failed: true,
+        now: Date.now(),
+      });
     } finally {
       inFlight = null;
     }

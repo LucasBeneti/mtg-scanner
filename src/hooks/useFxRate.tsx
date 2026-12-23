@@ -10,9 +10,10 @@ import React, {
 import { AppState } from 'react-native';
 import { useAppT } from '../i18n/useAppT';
 import {
-  FX_TTL_MS,
   getCachedRate,
+  isExpired,
   loadRate,
+  type FxLoadResult,
   type FxRate,
 } from '../services/fxRate';
 import { getSetting, setSetting } from '../services/settingsRepository';
@@ -39,10 +40,6 @@ export interface FxRateContextValue extends FxData, FxStatus {}
 
 const FxDataContext = createContext<FxData | null>(null);
 const FxStatusContext = createContext<FxStatus | null>(null);
-
-function isExpired(rate: FxRate | null): boolean {
-  return rate == null || Date.now() - rate.fetchedAt >= FX_TTL_MS;
-}
 
 export function FxRateProvider({ children }: { children: React.ReactNode }) {
   const t = useAppT();
@@ -81,34 +78,30 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
       setIsRefreshing(true);
       if (rateRef.current == null) setIsLoading(true);
 
+      let result: FxLoadResult | null = null;
+
       try {
-        const next = await loadRate(options);
+        result = await loadRate(options);
+      } catch (fetchError) {
+        console.warn('[fx] failed to load quote', fetchError);
+      }
 
-        if (!mountedRef.current) return next;
-
-        if (next) {
-          rateRef.current = next;
-          setRate(next);
-          setIsStale(Date.now() - next.fetchedAt >= FX_TTL_MS);
-          setErrorKey(null);
+      if (mountedRef.current) {
+        if (result?.rate) {
+          rateRef.current = result.rate;
+          setRate(result.rate);
+          setIsStale(result.stale);
+          setErrorKey(result.failed ? 'errors.loadRate' : null);
         } else {
           setIsStale(true);
           setErrorKey('errors.loadRate');
         }
 
-        return next;
-      } catch (fetchError) {
-        console.warn('[fx] failed to load quote', fetchError);
-        if (mountedRef.current) {
-          setErrorKey('errors.loadRate');
-        }
-        return null;
-      } finally {
-        if (mountedRef.current) {
-          setIsRefreshing(false);
-          setIsLoading(false);
-        }
+        setIsRefreshing(false);
+        setIsLoading(false);
       }
+
+      return result?.rate ?? null;
     },
     [],
   );
@@ -132,10 +125,10 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
         if (cachedRate) {
           rateRef.current = cachedRate;
           setRate(cachedRate);
-          setIsStale(Date.now() - cachedRate.fetchedAt >= FX_TTL_MS);
+          setIsStale(isExpired(cachedRate, Date.now()));
         }
 
-        if (initialCurrency === 'BRL' && isExpired(cachedRate)) {
+        if (initialCurrency === 'BRL' && isExpired(cachedRate, Date.now())) {
           const loaded = await fetchRate();
 
           if (!active) return;
@@ -162,7 +155,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       if (currencyRef.current !== 'BRL') return;
-      if (!isExpired(rateRef.current)) return;
+      if (!isExpired(rateRef.current, Date.now())) return;
 
       void fetchRate();
     });
@@ -186,7 +179,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
               applyCurrency('USD', false);
             }
           })();
-        } else if (isExpired(rateRef.current)) {
+        } else if (isExpired(rateRef.current, Date.now())) {
           void fetchRate();
         }
       }
