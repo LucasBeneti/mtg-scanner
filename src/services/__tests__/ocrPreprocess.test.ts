@@ -47,7 +47,6 @@ test('luma respects Android channel order (RGBA)', () => {
 test('stretches the histogram between percentiles', () => {
   const gray = new Uint8Array(100);
 
-  // 98 pixels between 100 and 150, plus 1 isolated black and 1 isolated white (noise).
   for (let index = 1; index < 99; index += 1) {
     gray[index] = 100 + Math.round((index / 98) * 50);
   }
@@ -63,7 +62,11 @@ test('does not stretch when dynamic range is too small', () => {
   const gray = new Uint8Array(64).fill(120);
   const stretched = percentileStretch(gray);
 
-  assert.equal(stretched[0], 120, 'a flat image must not become amplified noise');
+  assert.equal(
+    stretched[0],
+    120,
+    'a flat image must not become amplified noise',
+  );
 });
 
 test('unsharp preserves size and stays within bounds', () => {

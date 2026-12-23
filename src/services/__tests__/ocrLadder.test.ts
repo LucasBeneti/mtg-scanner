@@ -14,12 +14,10 @@ function line(text: string, top: number, height = 16): OcrLine {
   return { text, top, left: 0, width: 100, height };
 }
 
-/** Complete 2023+ footer: the parser succeeds with the strict rule. */
 function strictLines(): OcrLine[] {
   return [line('R 0064', 200), line('BLB • EN', 220)];
 }
 
-/** Footer read with the bullet swapped for a letter: only the loose rule catches it. */
 function looseLines(setName: string): OcrLine[] {
   return [line('064/280 R', 200), line(`${setName} e EN`, 220)];
 }
@@ -226,8 +224,6 @@ function repairHob(raw: string): SetCodeRepair | null {
 }
 
 test('exact reading beats crops that only read rules text', () => {
-  // Real trace (HOB corpus): base and farther fall on rules text
-  // ("equip 1"), which repeats across crops; closer reads the real footer.
   const garbage = () => attempt('base', looseLines('EQUIP'));
   const footer = () => attempt('closer', looseLines('HOB'));
 
