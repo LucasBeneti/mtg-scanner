@@ -1,10 +1,9 @@
 import React, {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
-  useRef,
+  useEffectEvent,
+  useReducer,
   useState,
 } from 'react';
 import { AppState } from 'react-native';
@@ -21,8 +20,15 @@ import {
   persistCurrency,
   readFxPreferencesSnapshot,
   readLegacyFxPreferences,
+  type LegacyFxPreferences,
 } from '../services/fxPreferences';
 import type { Currency } from '../types/currency';
+import {
+  createInitialFxRateState,
+  deriveFxFlags,
+  fxRateReducer,
+  type FxRateAction,
+} from './fxRateState';
 
 interface FxData {
   rate: FxRate | null;
@@ -44,181 +50,142 @@ export interface FxRateContextValue extends FxData, FxStatus {}
 const FxDataContext = createContext<FxData | null>(null);
 const FxStatusContext = createContext<FxStatus | null>(null);
 
+async function runFetchRate(
+  dispatch: React.Dispatch<FxRateAction>,
+  options?: { force?: boolean },
+): Promise<FxRate | null> {
+  dispatch({ type: 'fetchStarted' });
+
+  let result: FxLoadResult | null = null;
+
+  try {
+    result = await loadRate(options);
+  } catch (fetchError) {
+    console.warn('[fx] failed to load quote', fetchError);
+  }
+
+  if (result) {
+    dispatch({ type: 'fetchSettled', result });
+  } else {
+    dispatch({ type: 'fetchFailed' });
+  }
+
+  return result?.rate ?? null;
+}
+
 export function FxRateProvider({ children }: { children: React.ReactNode }) {
   const t = useAppT();
   const [initialPreferences] = useState(readFxPreferencesSnapshot);
-  const [rate, setRate] = useState<FxRate | null>(initialPreferences.rate);
+  const [fxState, dispatch] = useReducer(
+    fxRateReducer,
+    initialPreferences,
+    createInitialFxRateState,
+  );
   const [currency, setCurrencyState] = useState<Currency>(
     initialPreferences.currency,
   );
-  const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [errorKey, setErrorKey] = useState<'errors.loadRate' | null>(null);
-  const [isStale, setIsStale] = useState(initialPreferences.rateStale);
 
-  const rateRef = useRef<FxRate | null>(initialPreferences.rate);
-  const currencyRef = useRef<Currency>(initialPreferences.currency);
-  const mountedRef = useRef(true);
+  const { rate, isStale, errorKey } = fxState;
+  const { isAvailable, isLoading, isRefreshing } = deriveFxFlags(fxState);
 
-  useEffect(() => {
-    mountedRef.current = true;
-
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const applyCurrency = useCallback((next: Currency, persist = true) => {
-    currencyRef.current = next;
+  function setCurrency(next: Currency) {
+    dispatch({ type: 'clearError' });
     setCurrencyState(next);
+    persistCurrency(next);
 
-    if (persist) {
-      persistCurrency(next);
+    if (next === 'BRL') {
+      if (rate == null) {
+        void (async () => {
+          const loaded = await runFetchRate(dispatch);
+
+          if (loaded == null) {
+            setCurrencyState('USD');
+          }
+        })();
+      } else if (isExpired(rate, Date.now())) {
+        void runFetchRate(dispatch);
+      }
     }
-  }, []);
+  }
 
-  const fetchRate = useCallback(
-    async (options?: { force?: boolean }): Promise<FxRate | null> => {
-      setIsRefreshing(true);
-      if (rateRef.current == null) setIsLoading(true);
-
-      let result: FxLoadResult | null = null;
-
-      try {
-        result = await loadRate(options);
-      } catch (fetchError) {
-        console.warn('[fx] failed to load quote', fetchError);
-      }
-
-      if (mountedRef.current) {
-        if (result?.rate) {
-          rateRef.current = result.rate;
-          setRate(result.rate);
-          setIsStale(result.stale);
-          setErrorKey(result.failed ? 'errors.loadRate' : null);
-        } else {
-          setIsStale(true);
-          setErrorKey('errors.loadRate');
-        }
-
-        setIsRefreshing(false);
-        setIsLoading(false);
-      }
-
-      return result?.rate ?? null;
-    },
-    [],
-  );
+  async function refresh() {
+    await runFetchRate(dispatch, { force: true });
+  }
 
   useEffect(() => {
-    let active = true;
-
     void (async () => {
       let currentCurrency = initialPreferences.currency;
       let currentRate = initialPreferences.rate;
 
       if (!initialPreferences.legacyMigrated) {
+        let legacy: LegacyFxPreferences | null = null;
+
         try {
-          const legacy = await readLegacyFxPreferences();
-
-          if (!active) return;
-
-          if (!initialPreferences.hasStoredCurrency && legacy.currency) {
-            currentCurrency = legacy.currency;
-            applyCurrency(legacy.currency);
-          }
-
-          if (!initialPreferences.hasStoredRate && legacy.rate) {
-            currentRate = legacy.rate;
-            rateRef.current = legacy.rate;
-            setRate(legacy.rate);
-            setIsStale(isExpired(legacy.rate, Date.now()));
-            void persistCachedRate(legacy.rate);
-          }
-
-          markLegacyMigrationComplete();
+          legacy = await readLegacyFxPreferences();
         } catch (migrationError) {
           console.warn(
             '[fx] failed to migrate legacy FX preferences',
             migrationError,
           );
         }
+
+        if (legacy) {
+          if (!initialPreferences.hasStoredCurrency && legacy.currency) {
+            currentCurrency = legacy.currency;
+            setCurrencyState(legacy.currency);
+            persistCurrency(legacy.currency);
+          }
+
+          if (!initialPreferences.hasStoredRate && legacy.rate) {
+            currentRate = legacy.rate;
+            dispatch({
+              type: 'cacheRestored',
+              rate: legacy.rate,
+              stale: isExpired(legacy.rate, Date.now()),
+            });
+            void persistCachedRate(legacy.rate);
+          }
+
+          markLegacyMigrationComplete();
+        }
       }
 
-      if (!active) return;
-
       if (currentCurrency === 'BRL' && isExpired(currentRate, Date.now())) {
-        const loaded = await fetchRate();
-
-        if (!active) return;
+        const loaded = await runFetchRate(dispatch);
 
         if (loaded == null && currentRate == null) {
-          applyCurrency('USD', false);
+          setCurrencyState('USD');
         }
       }
     })();
+  }, [initialPreferences]);
 
-    return () => {
-      active = false;
-    };
-  }, [applyCurrency, fetchRate, initialPreferences]);
+  const onAppActive = useEffectEvent(() => {
+    if (currency !== 'BRL') return;
+    if (!isExpired(rate, Date.now())) return;
+
+    void runFetchRate(dispatch);
+  });
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      if (currencyRef.current !== 'BRL') return;
-      if (!isExpired(rateRef.current, Date.now())) return;
-
-      void fetchRate();
+      if (state === 'active') {
+        onAppActive();
+      }
     });
 
     return () => subscription.remove();
-  }, [fetchRate]);
+  }, []);
 
-  const setCurrency = useCallback(
-    (next: Currency) => {
-      setErrorKey(null);
-      applyCurrency(next);
-
-      if (next === 'BRL') {
-        if (rateRef.current == null) {
-          void (async () => {
-            const loaded = await fetchRate();
-
-            if (!mountedRef.current) return;
-
-            if (loaded == null) {
-              applyCurrency('USD', false);
-            }
-          })();
-        } else if (isExpired(rateRef.current, Date.now())) {
-          void fetchRate();
-        }
-      }
-    },
-    [applyCurrency, fetchRate],
-  );
-
-  const refresh = useCallback(async () => {
-    await fetchRate({ force: true });
-  }, [fetchRate]);
-
-  const dataValue = useMemo<FxData>(
-    () => ({ rate, currency, setCurrency }),
-    [rate, currency, setCurrency],
-  );
-
-  const statusValue = useMemo<FxStatus>(
-    () => ({
-      isAvailable: rate != null,
-      isLoading,
-      isRefreshing,
-      isStale,
-      error: errorKey ? t(errorKey) : null,
-      refresh,
-    }),
-    [errorKey, isLoading, isRefreshing, isStale, rate, refresh, t],
-  );
+  const dataValue: FxData = { rate, currency, setCurrency };
+  const statusValue: FxStatus = {
+    isAvailable,
+    isLoading,
+    isRefreshing,
+    isStale,
+    error: errorKey ? t(errorKey) : null,
+    refresh,
+  };
 
   return (
     <FxDataContext.Provider value={dataValue}>

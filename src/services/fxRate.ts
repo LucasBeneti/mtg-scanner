@@ -111,45 +111,45 @@ export function loadRate(
   if (inFlight) return inFlight;
 
   const run = async (): Promise<FxLoadResult> => {
-    try {
-      const cached = readCachedRate();
-      const now = Date.now();
+    const cached = readCachedRate();
+    const now = Date.now();
 
-      if (shouldUseCachedRate(cached, { force: options.force, now })) {
-        return createLoadResult({
-          rate: cached,
-          origin: 'cache',
-          failed: false,
-          now,
-        });
-      }
-
-      for (const provider of PROVIDERS) {
-        try {
-          const rate = await provider();
-          await persistCachedRate(rate);
-          return createLoadResult({
-            rate,
-            origin: 'network',
-            failed: false,
-            now: Date.now(),
-          });
-        } catch (error) {
-          console.warn('[fx] quote provider failed', error);
-        }
-      }
-
+    if (shouldUseCachedRate(cached, { force: options.force, now })) {
       return createLoadResult({
         rate: cached,
-        origin: cached ? 'cache' : 'none',
-        failed: true,
-        now: Date.now(),
+        origin: 'cache',
+        failed: false,
+        now,
       });
-    } finally {
-      inFlight = null;
     }
+
+    for (const provider of PROVIDERS) {
+      try {
+        const rate = await provider();
+        await persistCachedRate(rate);
+        return createLoadResult({
+          rate,
+          origin: 'network',
+          failed: false,
+          now: Date.now(),
+        });
+      } catch (error) {
+        console.warn('[fx] quote provider failed', error);
+      }
+    }
+
+    return createLoadResult({
+      rate: cached,
+      origin: cached ? 'cache' : 'none',
+      failed: true,
+      now: Date.now(),
+    });
   };
 
-  inFlight = run();
-  return inFlight;
+  const promise = run().finally(() => {
+    inFlight = null;
+  });
+
+  inFlight = promise;
+  return promise;
 }
