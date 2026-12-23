@@ -59,13 +59,11 @@ export interface ShotReadResult {
   cropRect: Rect | null;
   rawText: string;
   croppedUri: string;
-  /** Melhor leitura do título da carta (nome), ou null se falhou. */
   titleText: string | null;
   photoWidth: number;
   photoHeight: number;
   decodedWidth: number;
   decodedHeight: number;
-  /** Decode da foto para a largura de trabalho (fora do estágio de OCR). */
   decodeMs: number;
   ocrMs: number;
   totalMs: number;
@@ -73,9 +71,7 @@ export interface ShotReadResult {
 
 export interface ReadCollectorOptions {
   photoUri: string;
-  /** Dimensões da foto capturada (só para diagnóstico). */
   photoSize: Size;
-  /** Tamanho da view onde o guia foi desenhado. */
   viewport: Size;
   deadlineMs?: number;
 }
@@ -94,8 +90,6 @@ export async function readCollectorFromPhoto({
 
   const variants = buildShotVariants(viewport, decodedSize);
 
-  // O título é o maior texto da carta: um recorte único cobre ±15 % de escala
-  // e roda em paralelo à escada do rodapé. Falha aqui nunca derruba o tiro.
   const titleRect = viewRectToPhotoRect(
     titleBandRect(viewport),
     viewport,
@@ -106,7 +100,7 @@ export async function readCollectorFromPhoto({
   try {
     titleCropUri = (await saveCrop(photo.image, titleRect)).uri;
   } catch (error) {
-    console.warn('[ocr] falha ao preparar recorte do título', error);
+    console.warn('[ocr] failed to prepare title crop', error);
   }
 
   const titleTask: Promise<string | null> = (async () => {
@@ -122,7 +116,7 @@ export async function readCollectorFromPhoto({
 
       return extractTitleText(toOcrLines(ocr.blocks));
     } catch (error) {
-      console.warn('[ocr] falha ao ler o título', error);
+      console.warn('[ocr] failed to read title', error);
       return null;
     } finally {
       deleteFileQuietly(titleCropUri);
@@ -138,7 +132,6 @@ export async function readCollectorFromPhoto({
   let baseCropUri = '';
   let keptText = '';
   let keptRect: Rect | null = null;
-  /** Depois de `build`, qualquer preparo tardio apaga o próprio arquivo. */
   let built = false;
 
   const build = async (
@@ -206,7 +199,7 @@ export async function readCollectorFromPhoto({
 
         return { saved, prepMs };
       } catch (error) {
-        console.warn('[ocr] falha ao preparar recorte', variant.id, error);
+        console.warn('[ocr] failed to prepare crop', variant.id, error);
         return null;
       }
     })();
@@ -327,7 +320,5 @@ export function deleteFileQuietly(uri: string | null | undefined): void {
 
   try {
     new File(uri).delete();
-  } catch {
-    // Arquivo já removido ou inacessível: nada a fazer.
-  }
+  } catch {}
 }

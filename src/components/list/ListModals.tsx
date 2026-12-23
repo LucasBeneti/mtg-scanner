@@ -6,11 +6,6 @@ import { ListNameModal } from './ListNameModal';
 import { PriceOverrideModal } from './PriceOverrideModal';
 import type { CardListItem, ListDetail } from '../../types/list';
 
-/**
- * Um único modal aberto por vez — os hand-offs entre modais (detalhe →
- * editar preço → remover override) são uma troca de estado, não duas
- * flags que precisam ficar em sincronia.
- */
 export type ListModal =
   | { kind: 'rename' }
   | { kind: 'delete' }
@@ -37,7 +32,6 @@ interface ListModalsProps {
   onClearOverrideConfirm: (item: CardListItem) => Promise<void>;
 }
 
-/** Host dos modais da tela de detalhe; não guarda estado próprio. */
 export function ListModals({
   modal,
   detail,
@@ -52,8 +46,6 @@ export function ListModals({
 }: ListModalsProps) {
   const t = useAppT();
 
-  // O modal de detalhe deriva o item do `detail` atual por id: após um
-  // reload (refresh de preços, por exemplo), ele continua fresco.
   const detailItem =
     modal.kind === 'detail'
       ? (detail.items.find((item) => item.id === modal.itemId) ?? null)

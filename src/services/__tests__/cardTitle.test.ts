@@ -16,7 +16,7 @@ function line(text: string, top: number, height = 16): OcrLine {
   return { text, top, left: 0, width: 100, height };
 }
 
-test('normaliza nome ignorando caixa, acento e pontuação', () => {
+test('normalizes name ignoring case, accents, and punctuation', () => {
   assert.equal(
     normalizeCardName('Thorin, Mountain-king'),
     'thorinmountainking',
@@ -24,14 +24,14 @@ test('normaliza nome ignorando caixa, acento e pontuação', () => {
   assert.equal(normalizeCardName('Fíli the Pathfinder'), 'filithepathfinder');
 });
 
-test('similaridade tolera erro de OCR mas separa nomes diferentes', () => {
+test('similarity tolerates OCR error but separates different names', () => {
   assert.equal(
     nameSimilarity('Thorin, Mountain-king', 'Thorin Mountain-king'),
     1,
   );
 
   const typo = nameSimilarity('Thoren Mountain-king', 'Thorin, Mountain-king');
-  assert.ok(typo > 0.9, `erro de uma letra deveria ficar > 0.9 (${typo})`);
+  assert.ok(typo > 0.9, `one-letter error should stay > 0.9 (${typo})`);
 
   const different = nameSimilarity(
     'Thorin, Mountain-king',
@@ -39,18 +39,18 @@ test('similaridade tolera erro de OCR mas separa nomes diferentes', () => {
   );
   assert.ok(
     different < TITLE_MATCH_THRESHOLD,
-    `cartas diferentes não podem casar (${different})`,
+    `different cards must not match (${different})`,
   );
 });
 
-test('título desmente a carta errada e confirma a certa', () => {
+test('title contradicts the wrong card and confirms the right one', () => {
   const title = 'Thorin, Mountain-king';
 
   assert.equal(cardNameMatchesTitle(title, 'Thorin, Mountain-king'), true);
   assert.equal(cardNameMatchesTitle(title, 'Fíli the Pathfinder'), false);
 });
 
-test('título parcial ou de uma face de DFC casa com o nome', () => {
+test('partial title or one DFC face matches the name', () => {
   assert.equal(
     cardNameMatchesTitle('Thorin Mountain', 'Thorin, Mountain-king'),
     true,
@@ -59,7 +59,7 @@ test('título parcial ou de uma face de DFC casa com o nome', () => {
   assert.equal(cardNameMatchesTitle('Ice', 'Fire // Ice'), true);
 });
 
-test('extrai o título pela linha de maior glifo e ignora custo de mana', () => {
+test('extracts the title from the line with the largest glyph and ignores mana cost', () => {
   const lines = [
     line('{2}{R}', 8, 40),
     line('Thorin, Mountain-king', 10, 40),
@@ -69,7 +69,7 @@ test('extrai o título pela linha de maior glifo e ignora custo de mana', () => 
   assert.equal(extractTitleText(lines), 'Thorin, Mountain-king');
 });
 
-test('sem letras suficientes não há título', () => {
+test('no title without enough letters', () => {
   assert.equal(
     extractTitleText([line('{2}{R}', 8, 40), line('12', 20, 10)]),
     null,
@@ -77,7 +77,7 @@ test('sem letras suficientes não há título', () => {
   assert.equal(extractTitleText([]), null);
 });
 
-test('seleção por título ignora a carta mais prioritária que não casa', () => {
+test('title selection ignores the highest-priority card that does not match', () => {
   const names = ['Fíli the Pathfinder', 'Thorin, Mountain-king'];
 
   assert.deepEqual(selectExistingByTitle('Thorin, Mountain-king', names), {
@@ -86,7 +86,7 @@ test('seleção por título ignora a carta mais prioritária que não casa', () 
   });
 });
 
-test('sem título ou sem batida a seleção volta para a primeira hipótese', () => {
+test('without a title or a match, selection falls back to the first hypothesis', () => {
   const names = ['Fíli the Pathfinder', 'Thorin, Mountain-king'];
 
   assert.deepEqual(selectExistingByTitle(null, names), {
@@ -100,7 +100,7 @@ test('sem título ou sem batida a seleção volta para a primeira hipótese', ()
   assert.equal(selectExistingByTitle('Thorin, Mountain-king', []), null);
 });
 
-test('catálogo local acha o nome canônico mesmo com título torto do OCR', () => {
+test('local catalog finds the canonical name even with an OCR-garbled title', () => {
   const matcher = createNameMatcher([
     'Thorin, Mountain-king',
     'Fíli the Pathfinder',

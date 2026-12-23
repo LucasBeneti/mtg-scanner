@@ -1,10 +1,6 @@
 import type { ScryfallCard } from '../types/card';
 import type { CardFinish, CardListSnapshot } from '../types/list';
 
-/**
- * Normaliza os acabamentos da Scryfall para o vocabulário do app.
- * A Scryfall usa "nonfoil"; o app usa "normal".
- */
 export function getAvailableFinishes(card: ScryfallCard): CardFinish[] {
   const finishes = card.finishes ?? [];
 

@@ -20,11 +20,6 @@ import type { Currency } from '../types/currency';
 
 export const CURRENCY_SETTING_KEY = 'fx:display-currency';
 
-/**
- * Dados que mudam a formatação de preços: separados dos flags de status
- * para que um spinner ou um erro não re-renderize consumidores que só
- * leem a moeda e a cotação (linhas da lista, `useMoney`).
- */
 interface FxData {
   rate: FxRate | null;
   currency: Currency;
@@ -32,13 +27,9 @@ interface FxData {
 }
 
 interface FxStatus {
-  /** Existe cotação disponível para converter. */
   isAvailable: boolean;
-  /** Buscando a primeira cotação (não há valor em mãos). */
   isLoading: boolean;
-  /** Qualquer busca em andamento, inclusive revalidação silenciosa. */
   isRefreshing: boolean;
-  /** A cotação em cache já passou do TTL. */
   isStale: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -80,7 +71,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
 
     if (persist) {
       void setSetting(CURRENCY_SETTING_KEY, next).catch((saveError) =>
-        console.warn('[fx] falha ao salvar moeda', saveError),
+        console.warn('[fx] failed to save currency', saveError),
       );
     }
   }, []);
@@ -107,7 +98,7 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
 
         return next;
       } catch (fetchError) {
-        console.warn('[fx] falha ao carregar cotação', fetchError);
+        console.warn('[fx] failed to load quote', fetchError);
         if (mountedRef.current) {
           setErrorKey('errors.loadRate');
         }
@@ -149,14 +140,12 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
 
           if (!active) return;
 
-          // Sem cache e sem rede: exibe USD, mas mantém a preferência salva
-          // para tentar de novo na próxima abertura.
           if (loaded == null && cachedRate == null) {
             applyCurrency('USD', false);
           }
         }
       } catch (bootError) {
-        console.warn('[fx] falha ao inicializar cotação', bootError);
+        console.warn('[fx] failed to initialize quote', bootError);
 
         if (active) {
           applyCurrency('USD', false);
@@ -194,12 +183,10 @@ export function FxRateProvider({ children }: { children: React.ReactNode }) {
             if (!mountedRef.current) return;
 
             if (loaded == null) {
-              // Não persiste a volta para USD: a próxima abertura tenta BRL de novo.
               applyCurrency('USD', false);
             }
           })();
         } else if (isExpired(rateRef.current)) {
-          // Tem cotação, mas antiga: revalida em background sem spinner.
           void fetchRate();
         }
       }
@@ -257,7 +244,6 @@ export function useFxStatus(): FxStatus {
   return context;
 }
 
-/** Visão completa (dados + status) para telas e modais que exibem ambos. */
 export function useFxRate(): FxRateContextValue {
   const data = useFxData();
   const status = useFxStatus();

@@ -14,7 +14,6 @@ const HAPTICS_STORAGE_KEY = 'mtg-scanner.haptics-enabled';
 
 function readStoredEnabled(): boolean {
   try {
-    // Ausente/inválido = ativado (padrão).
     return Storage.getItemSync(HAPTICS_STORAGE_KEY) !== 'false';
   } catch {
     return true;
@@ -26,11 +25,8 @@ const isAndroid = Platform.OS === 'android';
 interface HapticsContextValue {
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => void;
-  /** Toque leve em botões. */
   tap: () => void;
-  /** Mudança de seleção (segmented controls, toggles). */
   selection: () => void;
-  /** Confirmação de sucesso (carta adicionada etc.). */
   success: () => void;
 }
 

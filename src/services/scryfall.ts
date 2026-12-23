@@ -25,11 +25,6 @@ interface ScryfallCollectionResponse {
 
 const COLLECTION_BATCH_SIZE = 75;
 
-/**
- * Busca os dados atuais de várias cartas pelo endpoint de coleção da Scryfall.
- * O endpoint aceita até 75 identificadores por request; listas maiores são
- * divididas em lotes. Falhas de um lote não impedem os demais.
- */
 export async function fetchCardsByCollection(
   cardIds: string[],
   options: CollectionFetchOptions = {},
@@ -86,7 +81,7 @@ export async function fetchCardsByCollection(
         }
       }
     } catch (error) {
-      console.warn('[scryfall] falha no lote da coleção', error);
+      console.warn('[scryfall] collection batch failed', error);
       result.failedIds.push(...batch);
     } finally {
       processed += batch.length;
@@ -97,10 +92,6 @@ export async function fetchCardsByCollection(
   return result;
 }
 
-/**
- * Monta o source do <Image> já com o User-Agent exigido pelo CDN da Scryfall.
- * O CDN rejeita UAs padrão de biblioteca (ex: okhttp/4.9.2) com HTTP 400.
- */
 export function getCardImageSourceFromUri(
   uri: string | null,
 ): ImageURISource | null {

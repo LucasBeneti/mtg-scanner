@@ -19,11 +19,11 @@ function bgraImage(colors: [number, number, number, number][]): RawImageData {
   return { data, width: colors.length, height: 1, pixelFormat: 'BGRA' };
 }
 
-test('luma respeita a ordem de canais do iOS (BGRA)', () => {
+test('luma respects iOS channel order (BGRA)', () => {
   const image = bgraImage([
-    [0, 0, 255, 255], // vermelho
-    [255, 255, 255, 255], // branco
-    [0, 0, 0, 255], // preto
+    [0, 0, 255, 255], // red
+    [255, 255, 255, 255], // white
+    [0, 0, 0, 255], // black
   ]);
 
   const luma = lumaOf(image);
@@ -33,7 +33,7 @@ test('luma respeita a ordem de canais do iOS (BGRA)', () => {
   assert.equal(luma[2], 0);
 });
 
-test('luma respeita a ordem de canais do Android (RGBA)', () => {
+test('luma respects Android channel order (RGBA)', () => {
   const image: RawImageData = {
     data: new Uint8Array([0, 0, 255, 255]),
     width: 1,
@@ -44,29 +44,29 @@ test('luma respeita a ordem de canais do Android (RGBA)', () => {
   assert.ok(lumaOf(image)[0] > 20 && lumaOf(image)[0] < 40);
 });
 
-test('estica o histograma entre os percentis', () => {
+test('stretches the histogram between percentiles', () => {
   const gray = new Uint8Array(100);
 
-  // 98 pixels entre 100 e 150, mais 1 preto e 1 branco isolados (ruído).
+  // 98 pixels between 100 and 150, plus 1 isolated black and 1 isolated white (noise).
   for (let index = 1; index < 99; index += 1) {
     gray[index] = 100 + Math.round((index / 98) * 50);
   }
 
   const stretched = percentileStretch(gray);
 
-  assert.equal(stretched[1], 0, 'o valor do percentil baixo vira preto');
-  assert.ok(stretched[98] >= 250, 'o valor do percentil alto vira branco');
-  assert.equal(stretched[0], 0, 'ruído abaixo do percentil não estoura');
+  assert.equal(stretched[1], 0, 'the low percentile value becomes black');
+  assert.ok(stretched[98] >= 250, 'the high percentile value becomes white');
+  assert.equal(stretched[0], 0, 'noise below the percentile does not overflow');
 });
 
-test('não estica quando a faixa dinâmica é pequena demais', () => {
+test('does not stretch when dynamic range is too small', () => {
   const gray = new Uint8Array(64).fill(120);
   const stretched = percentileStretch(gray);
 
-  assert.equal(stretched[0], 120, 'imagem chapada não deve virar ruído amplificado');
+  assert.equal(stretched[0], 120, 'a flat image must not become amplified noise');
 });
 
-test('unsharp preserva o tamanho e não estoura os limites', () => {
+test('unsharp preserves size and stays within bounds', () => {
   const width = 5;
   const height = 5;
   const gray = new Uint8Array(width * height).fill(128);
@@ -81,7 +81,7 @@ test('unsharp preserva o tamanho e não estoura os limites', () => {
   assert.ok(sharpened[12] >= gray[12], 'a borda ganha destaque');
 });
 
-test('blurScore distingue imagem nítida de imagem chapada', () => {
+test('blurScore distinguishes a sharp image from a flat one', () => {
   const size = 32;
   const flat = new Uint8Array(size * size).fill(128);
   const checker = new Uint8Array(size * size);
@@ -96,7 +96,7 @@ test('blurScore distingue imagem nítida de imagem chapada', () => {
   assert.ok(blurScore(checker, size, size) > 1000);
 });
 
-test('enhanceRawImage devolve cinza opaco no mesmo formato de pixel', () => {
+test('enhanceRawImage returns opaque gray in the same pixel format', () => {
   const image = bgraImage([
     [100, 100, 100, 0],
     [150, 150, 150, 0],
@@ -105,12 +105,12 @@ test('enhanceRawImage devolve cinza opaco no mesmo formato de pixel', () => {
   const enhanced = enhanceRawImage(image);
 
   assert.equal(enhanced.length, image.data.length);
-  assert.equal(enhanced[3], 255, 'alpha precisa virar opaco (BGRA)');
+  assert.equal(enhanced[3], 255, 'alpha must become opaque (BGRA)');
   assert.equal(enhanced[0], enhanced[2], 'b e r iguais = cinza');
   assert.equal(enhanced[1], enhanced[0], 'g igual = cinza');
 });
 
-test('enhanceRawImage não modifica o buffer original', () => {
+test('enhanceRawImage does not modify the original buffer', () => {
   const image = bgraImage([[100, 100, 100, 0]]);
   const before = Array.from(image.data);
 

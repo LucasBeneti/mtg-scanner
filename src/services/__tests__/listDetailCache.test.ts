@@ -22,14 +22,14 @@ function detailFixture(id: number): ListDetail {
   };
 }
 
-test('guarda e devolve o detalhe por id', () => {
+test('stores and returns the detail by id', () => {
   setCachedListDetail(detailFixture(1));
 
   assert.equal(getCachedListDetail(1)?.name, 'Lista 1');
   assert.equal(getCachedListDetail(2), null);
 });
 
-test('atualização do mesmo id substitui a entrada (e renova a posição)', () => {
+test('updating the same id replaces the entry (and refreshes its position)', () => {
   setCachedListDetail(detailFixture(1));
   setCachedListDetail(detailFixture(2));
   setCachedListDetail({ ...detailFixture(1), name: 'Renomeada' });
@@ -38,18 +38,17 @@ test('atualização do mesmo id substitui a entrada (e renova a posição)', () 
   assert.equal(getCachedListDetail(2)?.name, 'Lista 2');
 });
 
-test('descarta a entrada mais antiga ao passar do limite', () => {
+test('evicts the oldest entry when exceeding the limit', () => {
   for (let id = 1; id <= 25; id += 1) {
     setCachedListDetail(detailFixture(id));
   }
 
-  // CAP = 24: a lista 1 (inserida primeiro) sai; a 2 e a 25 continuam.
   assert.equal(getCachedListDetail(1), null);
   assert.equal(getCachedListDetail(2)?.id, 2);
   assert.equal(getCachedListDetail(25)?.id, 25);
 });
 
-test('deleteCachedListDetail remove a entrada', () => {
+test('deleteCachedListDetail removes the entry', () => {
   setCachedListDetail(detailFixture(7));
   deleteCachedListDetail(7);
 

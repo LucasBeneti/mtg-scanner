@@ -45,7 +45,6 @@ function levenshtein(a: string, b: string): number {
   return previous[b.length];
 }
 
-/** 0..1 — 1 é igual ignorando caixa, acento e pontuação. */
 export function nameSimilarity(rawA: string, rawB: string): number {
   const a = normalizeCardName(rawA);
   const b = normalizeCardName(rawB);
@@ -61,7 +60,6 @@ export function nameSimilarity(rawA: string, rawB: string): number {
   const shorter = Math.min(a.length, b.length);
   const longer = Math.max(a.length, b.length);
 
-  // OCR cortou parte do título ou sobrou ruído nas pontas.
   if (shorter >= 5 && (a.includes(b) || b.includes(a))) {
     return 0.9;
   }
@@ -69,7 +67,6 @@ export function nameSimilarity(rawA: string, rawB: string): number {
   return Math.max(0, 1 - levenshtein(a, b) / longer);
 }
 
-/** O título lido confirma o nome da carta? Rostos de DFC contam separados. */
 export function cardNameMatchesTitle(
   titleText: string,
   cardName: string,
@@ -81,11 +78,6 @@ export function cardNameMatchesTitle(
   );
 }
 
-/**
- * Extrai o texto do título das linhas do recorte do topo. Escolhe a linha com
- * o maior glifo (altura × letras): o título domina; custo de mana e ruído
- * pequeno ficam de fora.
- */
 export function extractTitleText(lines: readonly OcrLine[]): string | null {
   let best: { text: string; score: number; top: number } | null = null;
 
@@ -125,11 +117,6 @@ export interface TitleSelection {
   titleMatched: boolean;
 }
 
-/**
- * Escolhe qual carta existente fica com o título. As cartas chegam na ordem de
- * confiança do rodapé; a primeira cujo nome bate com o título vence. Sem
- * nenhuma batida (ou sem título), volta para a primeira (comportamento antigo).
- */
 export function selectExistingByTitle(
   titleText: string | null | undefined,
   cardNames: readonly string[],
@@ -155,11 +142,9 @@ export interface CatalogMatch {
 }
 
 export interface NameMatcher {
-  /** Melhor nome do catálogo para o título lido, ou null se nada parecido. */
   find(titleText: string): CatalogMatch | null;
 }
 
-/** Palavras que não ajudam a indexar nomes de carta. */
 const STOP_TOKENS = new Set([
   'the',
   'and',
@@ -197,12 +182,6 @@ const STOP_TOKENS = new Set([
   'die',
 ]);
 
-/**
- * Índice de nomes para casar o título lido com o catálogo local sem varrer
- * 35 mil nomes: tokens do título puxam os candidatos pelo índice invertido e
- * só eles passam pela similaridade. Título com palavra ilegível ainda casa
- * pelas outras palavras; título inteiramente ilegível devolve null.
- */
 export function createNameMatcher(names: readonly string[]): NameMatcher {
   const byToken = new Map<string, number[]>();
 

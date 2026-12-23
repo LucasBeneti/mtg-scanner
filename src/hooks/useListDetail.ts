@@ -14,7 +14,6 @@ interface UseListDetailResult {
   isLoading: boolean;
   error: string | null;
   reload: () => Promise<void>;
-  /** Substitui a quantidade de um item in-place, sem reler o banco. */
   patchItemQuantity: (itemId: number, nextQuantity: number) => void;
 }
 
@@ -47,7 +46,6 @@ export function useListDetail(listId: number | null): UseListDetailResult {
     return getListDetail(listId);
   }, [listId]);
 
-  /** Recarga somente leitura: só troca o estado se os dados mudaram. */
   const reload = useCallback(async () => {
     setErrorKey(null);
 
@@ -62,7 +60,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
         applyDetail(result);
       }
     } catch (loadError) {
-      console.warn('[lists] falha ao carregar lista', loadError);
+      console.warn('[lists] failed to load list', loadError);
       setErrorKey('errors.loadList');
     } finally {
       setIsLoading(false);
@@ -75,7 +73,6 @@ export function useListDetail(listId: number | null): UseListDetailResult {
 
       void (async () => {
         try {
-          // A recência vale a abertura da lista: um único write por foco.
           if (listId != null) {
             await touchListAccess(listId);
           }
@@ -93,7 +90,7 @@ export function useListDetail(listId: number | null): UseListDetailResult {
             setErrorKey(null);
           }
         } catch (loadError) {
-          console.warn('[lists] falha ao carregar lista', loadError);
+          console.warn('[lists] failed to load list', loadError);
 
           if (active) {
             setErrorKey('errors.loadList');
@@ -130,7 +127,6 @@ export function useListDetail(listId: number | null): UseListDetailResult {
         return { ...item, quantity };
       });
 
-      // Nada mudou (ex.: quantidade já era a pedida): preserva identidades.
       if (!changed) {
         return;
       }

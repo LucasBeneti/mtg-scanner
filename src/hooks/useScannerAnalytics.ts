@@ -56,11 +56,6 @@ export interface ScannerAnalytics {
   recordTorchUsed: () => void;
 }
 
-/**
- * Contadores da sessão de scan em refs: nada aqui pode causar re-render.
- * Emite `scan session started` ao focar a tela e um único `scan session ended`
- * ao sair, com os totais agregados.
- */
 export function useScannerAnalytics({
   mode,
   listId,

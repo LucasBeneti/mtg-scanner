@@ -1,7 +1,6 @@
 import { getDatabase } from '../db/database';
 import type { ScryfallCard } from '../types/card';
 
-/** Tempo de vida do cache local: 12 horas em milissegundos */
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 export function makeCacheKey(setCode: string, collectorNumber: string): string {
@@ -51,7 +50,5 @@ export async function setCachedCard(
       JSON.stringify(card),
       Date.now(),
     );
-  } catch {
-    // Falha no cache não deve interromper o fluxo do usuário
-  }
+  } catch {}
 }

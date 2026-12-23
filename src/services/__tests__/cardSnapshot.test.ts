@@ -33,7 +33,7 @@ function card(overrides: Partial<ScryfallCard> = {}): ScryfallCard {
   };
 }
 
-test('large usa a maior imagem disponível e cai para a normal', () => {
+test('large uses the largest available image and falls back to normal', () => {
   const withLarge = card({
     image_uris: {
       normal: 'https://img/normal/a.jpg',
@@ -51,7 +51,7 @@ test('large usa a maior imagem disponível e cai para a normal', () => {
   assert.equal(getCardImageUriLarge(withoutImages), null);
 });
 
-test('large considera a primeira face de cartas duplas', () => {
+test('large considers the first face of double-faced cards', () => {
   const doubleFaced = card({
     card_faces: [
       {
@@ -67,7 +67,7 @@ test('large considera a primeira face de cartas duplas', () => {
   assert.equal(getCardImageUriLarge(doubleFaced), 'https://img/large/front.jpg');
 });
 
-test('snapshot novo grava a imagem grande', () => {
+test('new snapshot stores the large image', () => {
   const snapshot = buildCardSnapshot(
     card({
       image_uris: {
@@ -81,7 +81,7 @@ test('snapshot novo grava a imagem grande', () => {
   assert.equal(snapshot.imageUriLarge, 'https://img/large/a.jpg');
 });
 
-test('backfill atualiza só as imagens e preserva o restante do snapshot', () => {
+test('backfill updates only images and preserves the rest of the snapshot', () => {
   const original = JSON.stringify({
     id: 'card-id',
     name: 'Nome congelado',
@@ -110,7 +110,7 @@ test('backfill atualiza só as imagens e preserva o restante do snapshot', () =>
   assert.deepEqual(updated.finishes, ['normal', 'foil']);
 });
 
-test('backfill não apaga URIs existentes quando a nova é nula', () => {
+test('backfill does not erase existing URIs when the new one is null', () => {
   const original = JSON.stringify({
     id: 'card-id',
     name: 'Test Card',
@@ -132,7 +132,7 @@ test('backfill não apaga URIs existentes quando a nova é nula', () => {
   assert.equal(updated.imageUriLarge, 'https://img/large/a.jpg');
 });
 
-test('backfill devolve o mesmo JSON quando nada mudou', () => {
+test('backfill returns the same JSON when nothing changed', () => {
   const original = JSON.stringify({
     id: 'card-id',
     name: 'Test Card',
@@ -154,7 +154,7 @@ test('backfill devolve o mesmo JSON quando nada mudou', () => {
   );
 });
 
-test('backfill ignora JSON corrompido', () => {
+test('backfill ignores corrupted JSON', () => {
   const corrupted = '{"id":';
 
   assert.equal(

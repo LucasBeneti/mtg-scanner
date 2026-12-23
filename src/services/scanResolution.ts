@@ -75,7 +75,7 @@ export interface ScanRules {
     hypotheses: readonly ScanHypothesis[],
   ): ScanHypothesis | null;
   titleMatches(title: string, cardName: string): boolean;
-  /** Nome canônico do catálogo quando o Set existe e a similaridade passa do limiar. */
+  /** Canonical catalog name when the Set exists and similarity passes the threshold. */
   canonicalNameForTitle(title: string, setCode: string): string | null;
 }
 

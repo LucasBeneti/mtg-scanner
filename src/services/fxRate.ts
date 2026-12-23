@@ -2,12 +2,10 @@ import { getSetting, setSetting } from './settingsRepository';
 
 export const FX_SETTING_KEY = 'fx:usd-brl';
 
-/** Revalida a cotação no máximo uma vez por dia. */
 export const FX_TTL_MS = 24 * 60 * 60 * 1000;
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
-/** Limites de sanidade para descartar respostas absurdas. */
 const MIN_RATE = 0.1;
 const MAX_RATE = 50;
 
@@ -18,11 +16,8 @@ const AWESOME_API_URL = 'https://economia.awesomeapi.com.br/json/last/USD-BRL';
 export type FxSource = 'frankfurter' | 'awesomeapi';
 
 export interface FxRate {
-  /** BRL por USD multiplicado por 1e6 (5,6666 -> 5666600). */
   rateMicros: number;
-  /** Data de referência do provider (YYYY-MM-DD), quando informada. */
   rateDate: string | null;
-  /** Quando buscamos a cotação (não quando ela foi publicada). */
   fetchedAt: number;
   source: FxSource;
 }
@@ -71,13 +66,12 @@ async function fetchJson(url: string): Promise<unknown> {
   }
 }
 
-/** Referência do BCE: já é mid-market. */
 async function fetchFromFrankfurter(): Promise<FxRate> {
   const payload = (await fetchJson(FRANKFURTER_URL)) as FrankfurterResponse;
   const rateMicros = toRateMicros(payload?.rates?.BRL);
 
   if (rateMicros == null) {
-    throw new Error('Frankfurter sem cotação BRL válida');
+    throw new Error('Frankfurter returned no valid BRL quote');
   }
 
   return {
@@ -88,10 +82,6 @@ async function fetchFromFrankfurter(): Promise<FxRate> {
   };
 }
 
-/**
- * A AwesomeAPI informa bid/ask. Usamos o ponto médio para manter a mesma
- * semântica do Frankfurter — assim o valor não "pula" quando o fallback entra.
- */
 async function fetchFromAwesomeApi(): Promise<FxRate> {
   const payload = (await fetchJson(AWESOME_API_URL)) as AwesomeApiResponse;
   const bid = Number(payload?.USDBRL?.bid);
@@ -101,7 +91,7 @@ async function fetchFromAwesomeApi(): Promise<FxRate> {
   const rateMicros = toRateMicros(mid);
 
   if (rateMicros == null) {
-    throw new Error('AwesomeAPI sem cotação BRL válida');
+    throw new Error('AwesomeAPI returned no valid BRL quote');
   }
 
   return {
@@ -135,10 +125,6 @@ export async function getCachedRate(): Promise<FxRate | null> {
 
 let inFlight: Promise<FxRate | null> | null = null;
 
-/**
- * Retorna a cotação cacheada, buscando uma nova quando expirada.
- * Nunca lança: em falha total devolve o cache antigo (ou `null`).
- */
 export function loadRate(
   options: { force?: boolean } = {},
 ): Promise<FxRate | null> {
@@ -162,7 +148,7 @@ export function loadRate(
           await setSetting(FX_SETTING_KEY, rate);
           return rate;
         } catch (error) {
-          console.warn('[fx] provedor de cotação falhou', error);
+          console.warn('[fx] quote provider failed', error);
         }
       }
 

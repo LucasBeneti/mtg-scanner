@@ -211,7 +211,7 @@ function setup(seed: Record<string, ScryfallCard> = {}) {
   return { gateway, cache, resolver };
 }
 
-test('auto aceito resolve pelo cache da primeira hipótese sem rede', async () => {
+test('accepted auto resolves from the first hypothesis cache without network', async () => {
   const { gateway, cache, resolver } = setup({
     'blb:64': card('Card Alpha', 'blb', '64'),
   });
@@ -231,7 +231,7 @@ test('auto aceito resolve pelo cache da primeira hipótese sem rede', async () =
   assert.deepEqual(cache.gets, ['blb:64']);
 });
 
-test('sem título, cache de hipótese secundária não encurta a consulta', async () => {
+test('without a title, a secondary hypothesis cache does not shorten the lookup', async () => {
   const { gateway, cache, resolver } = setup({
     'mkm:64': card('Card Beta', 'mkm', '64'),
   });
@@ -251,7 +251,7 @@ test('sem título, cache de hipótese secundária não encurta a consulta', asyn
   assert.deepEqual(cache.gets, ['blb:64', 'blb:64']);
 });
 
-test('com título, cache desmentido é ignorado e a próxima hipótese vence', async () => {
+test('with a title, a contradicted cache is ignored and the next hypothesis wins', async () => {
   const { gateway, resolver } = setup({
     'hob:14': card('Card Alpha', 'hob', '14'),
     'hob:114': card('Thorin, Mountain-king', 'hob', '114'),
@@ -275,7 +275,7 @@ test('com título, cache desmentido é ignorado e a próxima hipótese vence', a
   assert.deepEqual(gateway.calls, []);
 });
 
-test('uma coleção com todas as hipóteses; casa por conteúdo e ordem de confiança', async () => {
+test('a collection with all hypotheses; matches by content and confidence order', async () => {
   const { gateway, cache, resolver } = setup();
   const first = card('Card Alpha', 'blb', '64');
   const second = card('Card Beta', 'mkm', '64');
@@ -301,7 +301,7 @@ test('uma coleção com todas as hipóteses; casa por conteúdo e ordem de confi
   assert.ok(cache.puts.includes('mkm:64'));
 });
 
-test('título desmente o hit e o fallback por nome busca na edição do hit', async () => {
+test('title contradicts the hit and name fallback searches the hit set', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [card('Card Alpha', 'hob', '14')];
   gateway.named.set(
@@ -327,7 +327,7 @@ test('título desmente o hit e o fallback por nome busca na edição do hit', as
   ]);
 });
 
-test('falha no fallback de título é engolida e aceita o hit desmentido', async () => {
+test('title fallback failure is swallowed and accepts the contradicted hit', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [card('Card Alpha', 'hob', '14')];
   gateway.named.set(
@@ -350,7 +350,7 @@ test('falha no fallback de título é engolida e aceita o hit desmentido', async
   assert.equal(outcome.candidateRank, 1);
 });
 
-test('falha no fallback e sem hit cai no lookup único da leitura', async () => {
+test('fallback failure with no hit falls back to the reading single lookup', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [];
   gateway.named.set(
@@ -378,7 +378,7 @@ test('falha no fallback e sem hit cai no lookup único da leitura', async () => 
   ]);
 });
 
-test('erro na coleção é terminal e não dispara fallback de título', async () => {
+test('collection error is terminal and does not trigger title fallback', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = new LookupTransportError('http_error', 500);
 
@@ -400,7 +400,7 @@ test('erro na coleção é terminal e não dispara fallback de título', async (
   assert.deepEqual(gateway.calls, ['collection:1']);
 });
 
-test('not_found no lookup único devolve leitura normalizada', async () => {
+test('not_found in the single lookup returns the normalized reading', async () => {
   const { resolver } = setup();
 
   const outcome = await resolver.resolve({
@@ -417,7 +417,7 @@ test('not_found no lookup único devolve leitura normalizada', async () => {
   assert.deepEqual(outcome.reading, { setCode: 'blb', collectorNumber: '64' });
 });
 
-test('resgate recusado não faz nenhuma leitura de cache nem rede', async () => {
+test('rejected rescue does neither cache nor network read', async () => {
   const { gateway, cache, resolver } = setup();
 
   const outcome = await resolver.resolve({
@@ -439,7 +439,7 @@ test('resgate recusado não faz nenhuma leitura de cache nem rede', async () => 
   assert.deepEqual(cache.gets, []);
 });
 
-test('resgate com uma única impressão real usa-a como leitura primária', async () => {
+test('rescue with a single real printing uses it as the primary reading', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [];
   gateway.single.set('blb:64', card('Card Alpha', 'blb', '64'));
@@ -457,7 +457,7 @@ test('resgate com uma única impressão real usa-a como leitura primária', asyn
   assert.deepEqual(gateway.calls, ['collection:2', 'single:blb:64']);
 });
 
-test('set_repaired vem da hipótese vencedora', async () => {
+test('set_repaired comes from the winning hypothesis', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [card('Card Alpha', 'blb', '64')];
 
@@ -478,7 +478,7 @@ test('set_repaired vem da hipótese vencedora', async () => {
   assert.equal(outcome.setRepaired, true);
 });
 
-test('manual normaliza a leitura e faz só o lookup único', async () => {
+test('manual normalizes the reading and only does the single lookup', async () => {
   const { gateway, resolver } = setup();
   gateway.single.set('blb:64', card('Card Alpha', 'blb', '64'));
 
@@ -494,7 +494,7 @@ test('manual normaliza a leitura e faz só o lookup único', async () => {
   assert.deepEqual(gateway.calls, ['single:blb:64']);
 });
 
-test('manual usa cache antes da rede', async () => {
+test('manual uses cache before network', async () => {
   const { gateway, resolver } = setup({
     'blb:64': card('Card Alpha', 'blb', '64'),
   });
@@ -510,7 +510,7 @@ test('manual usa cache antes da rede', async () => {
   assert.deepEqual(gateway.calls, []);
 });
 
-test('erros de transporte são classificados em problem e httpStatus', async () => {
+test('transport errors are classified into problem and httpStatus', async () => {
   for (const [error, problem, httpStatus] of [
     [new LookupTransportError('rate_limited', 429), 'rate_limited', 429],
     [new LookupTransportError('http_error', 503), 'http_error', 503],
@@ -535,7 +535,7 @@ test('erros de transporte são classificados em problem e httpStatus', async () 
   }
 });
 
-test('normaliza, deduplica e limita hipóteses a seis', async () => {
+test('normalizes, deduplicates, and caps hypotheses at six', async () => {
   const { gateway, resolver } = setup();
   gateway.collectionResult = [];
 

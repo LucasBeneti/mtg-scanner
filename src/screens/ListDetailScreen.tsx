@@ -73,7 +73,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
           quantity_before: item.quantity,
         });
       } catch (updateError) {
-        console.warn('[lists] falha ao aumentar quantidade', updateError);
+        console.warn('[lists] failed to increase quantity', updateError);
         setActionError(t('errors.updateQuantity'));
         await reload();
       }
@@ -99,7 +99,7 @@ export function ListDetailScreen({ listId }: ListDetailScreenProps) {
           quantity_before: item.quantity,
         });
       } catch (updateError) {
-        console.warn('[lists] falha ao diminuir quantidade', updateError);
+        console.warn('[lists] failed to decrease quantity', updateError);
         setActionError(t('errors.updateQuantity'));
         await reload();
       }

@@ -1,7 +1,6 @@
 import type { Currency } from '../types/currency';
 import { convertBrlCentsToUsdCents } from './money';
 
-/** Teto de sanidade: US$ 99.000.000,00 em centavos. */
 export const MAX_PRICE_OVERRIDE_USD_CENTS = 9_900_000_000;
 
 export const MAX_PRICE_OVERRIDE_NOTE_LENGTH = 120;
@@ -47,18 +46,9 @@ export function normalizePriceOverrideNote(raw: string): string | null {
 
 interface ParsePriceInputOptions {
   currency: Currency;
-  /** Taxa em micros, obrigatória para converter BRL em USD. */
   rateMicros: number | null;
 }
 
-/**
- * Converte o texto digitado pelo usuário em centavos de USD.
- *
- * Aceita vírgula ou ponto como separador decimal ("12,34" e "12.34") e valores
- * com separador de milhar ("1.234,56"). Arredonda para o centavo mais próximo.
- * Lança `InvalidPriceOverrideError` para entrada vazia, não numérica, negativa
- * ou acima do teto.
- */
 export function parsePriceInputToUsdCents(
   raw: string,
   { currency, rateMicros }: ParsePriceInputOptions,
@@ -90,7 +80,6 @@ export function parsePriceInputToUsdCents(
 
     usdCents = convertBrlCentsToUsdCents(typedCents, rateMicros);
 
-    // R$ 0,01 pode arredondar para zero; "sem preço" já é representado por NULL.
     if (usdCents === 0 && typedCents > 0) {
       usdCents = 1;
     }
@@ -103,10 +92,6 @@ export function parsePriceInputToUsdCents(
   return usdCents;
 }
 
-/**
- * Formata centavos para popular o input, sem símbolo e sem separador de
- * milhar: 12345 -> "123,45".
- */
 export function formatCentsForInput(cents: number | null): string {
   if (cents == null) {
     return '';
@@ -119,11 +104,6 @@ export function formatCentsForInput(cents: number | null): string {
   return `${cents < 0 ? '-' : ''}${integerPart},${decimalPart}`;
 }
 
-/**
- * Normaliza separadores decimais para o formato aceito por `Number`.
- * Com vírgula e ponto juntos, o último é o decimal; um separador repetido é
- * tratado como separador de milhar.
- */
 function normalizeDecimalInput(value: string): string {
   const cleaned = value.replace(/\s/g, '');
   const lastComma = cleaned.lastIndexOf(',');

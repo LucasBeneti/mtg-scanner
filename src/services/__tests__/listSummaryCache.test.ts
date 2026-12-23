@@ -19,7 +19,7 @@ function summaryFixture(id: number): ListSummary {
   };
 }
 
-test('replace guarda o array canônico completo', () => {
+test('replace stores the full canonical array', () => {
   replaceCachedListSummaries([summaryFixture(1), summaryFixture(2)]);
 
   assert.deepEqual(
@@ -28,14 +28,13 @@ test('replace guarda o array canônico completo', () => {
   );
 });
 
-test('merge coloca os recentes no topo, sem duplicar ids', () => {
+test('merge puts recent items on top without duplicating ids', () => {
   replaceCachedListSummaries([
     summaryFixture(1),
     summaryFixture(2),
     summaryFixture(3),
   ]);
 
-  // A lista 2 virou a mais recente: entra na frente e sai do restante.
   mergeCachedListSummaries([summaryFixture(2), summaryFixture(4)]);
 
   assert.deepEqual(
@@ -44,7 +43,7 @@ test('merge coloca os recentes no topo, sem duplicar ids', () => {
   );
 });
 
-test('merge em cache vazio cria o array com os recentes', () => {
+test('merge into an empty cache creates the array with recent items', () => {
   replaceCachedListSummaries([]);
 
   mergeCachedListSummaries([summaryFixture(5), summaryFixture(6)]);
@@ -55,7 +54,7 @@ test('merge em cache vazio cria o array com os recentes', () => {
   );
 });
 
-test('deleteCachedListSummary remove uma lista (exclusão)', () => {
+test('deleteCachedListSummary removes a list (deletion)', () => {
   replaceCachedListSummaries([
     summaryFixture(1),
     summaryFixture(2),

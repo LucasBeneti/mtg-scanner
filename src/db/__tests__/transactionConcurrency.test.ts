@@ -2,20 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enqueueTransaction } from '../transactionQueue.ts';
 
-/**
- * Modelo fiel do SQLiteDatabase do expo-sqlite no que interessa aqui:
- * - `withTransactionAsync` copiado verbatim de
- *   node_modules/expo-sqlite/build/SQLiteDatabase.js (BEGIN → task →
- *   COMMIT; catch → ROLLBACK → rethrow);
- * - `execAsync` com a semântica real de transação do SQLite (BEGIN
- *   aninhado e COMMIT/ROLLBACK sem transação falham);
- * - cada operação "nativa" leva um macrotask, garantindo que chamadas
- *   concorrentes se intercalem de forma determinística.
- *
- * O expo-sqlite é nativo e não roda sob `node --test`; este seam exercita
- * a fila real contra o padrão de concorrência que quebrou os toques
- * rápidos de quantidade (ADR 0007).
- */
 const NATIVE_OP = () => new Promise((resolve) => setImmediate(resolve));
 
 class FakeSQLiteDatabase {
@@ -88,16 +74,12 @@ class FakeSQLiteDatabase {
     } catch (error) {
       try {
         await this.execAsync('ROLLBACK');
-      } catch {
-        // SQLite pode já ter feito rollback (ex.: escrita interrompida).
-        // Preserva o erro original se o rollback também falhar.
-      }
+      } catch {}
       throw error;
     }
   }
 }
 
-/** Corpo de incrementItemQuantity (listsRepository), espelhado verbatim. */
 async function incrementItemQuantity(db: FakeSQLiteDatabase, itemId: number) {
   let nextQuantity = 0;
 
@@ -124,7 +106,6 @@ async function incrementItemQuantity(db: FakeSQLiteDatabase, itemId: number) {
   return nextQuantity;
 }
 
-/** Corpo de decrementItemQuantity (listsRepository), espelhado verbatim. */
 async function decrementItemQuantity(db: FakeSQLiteDatabase, itemId: number) {
   let nextQuantity = 0;
 
@@ -156,7 +137,7 @@ async function decrementItemQuantity(db: FakeSQLiteDatabase, itemId: number) {
   return nextQuantity;
 }
 
-test('transações concorrentes sem a fila falham (padrão do bug)', async () => {
+test('concurrent transactions without the queue fail (the original bug)', async () => {
   const db = new FakeSQLiteDatabase();
 
   const rawWithTransaction = async () => {
@@ -184,15 +165,12 @@ test('transações concorrentes sem a fila falham (padrão do bug)', async () =>
     rawWithTransaction(),
   ]);
 
-  // Sem a fila, ambas as chamadas rejeitam com erros de transação do
-  // SQLite — era exatamente o "não foi possível atualizar a quantidade"
-  // nos toques rápidos.
   for (const outcome of outcomes) {
     assert.equal(outcome.status, 'rejected');
   }
 });
 
-test('incrementos concorrentes na fila somam todos', async () => {
+test('concurrent increments in the queue all add up', async () => {
   const db = new FakeSQLiteDatabase();
 
   const results = await Promise.all([
@@ -205,7 +183,7 @@ test('incrementos concorrentes na fila somam todos', async () => {
   assert.equal(db.quantities.get(1), 5);
 });
 
-test('incremento e decremento concorrentes na fila terminam corretos', async () => {
+test('concurrent increment and decrement in the queue finish correctly', async () => {
   const db = new FakeSQLiteDatabase();
 
   const results = await Promise.all([
@@ -215,12 +193,12 @@ test('incremento e decremento concorrentes na fila terminam corretos', async () 
     decrementItemQuantity(db, 1),
   ]);
 
-  // Ordem determinística: 2 → +1 → −1 → +1 → −1.
+  // Deterministic order: 2 → +1 → −1 → +1 → −1.
   assert.deepEqual(results, [3, 2, 3, 2]);
   assert.equal(db.quantities.get(1), 2);
 });
 
-test('task que falha não trava a fila para a próxima', async () => {
+test('a failing task does not block the queue for the next one', async () => {
   const db = new FakeSQLiteDatabase();
 
   await assert.rejects(

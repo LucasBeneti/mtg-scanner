@@ -10,7 +10,7 @@ function line(text: string, top: number, height = 16): OcrLine {
   return { text, top, left: 0, width: 100, height };
 }
 
-test('lê o layout 2023+ (raridade + número, SET • IDIOMA)', () => {
+test('reads the 2023+ layout (rarity + number, SET • LANGUAGE)', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN', 220),
@@ -24,7 +24,7 @@ test('lê o layout 2023+ (raridade + número, SET • IDIOMA)', () => {
   assert.equal(result.rejectReason, null);
 });
 
-test('lê o layout M15–2022 (fração + raridade)', () => {
+test('reads the M15–2022 layout (fraction + rarity)', () => {
   const result = parseCollectorShot([
     line('064/280 R', 200),
     line('DMU • EN', 220),
@@ -34,7 +34,7 @@ test('lê o layout M15–2022 (fração + raridade)', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('lê a variante com número antes da raridade', () => {
+test('reads the variant with number before rarity', () => {
   const result = parseCollectorShot([
     line('0064 R', 200),
     line('MKM • EN', 220),
@@ -43,7 +43,7 @@ test('lê a variante com número antes da raridade', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('lê número sozinho na linha', () => {
+test('reads a number alone on the line', () => {
   const result = parseCollectorShot([
     line('1410★', 200),
     line('SLD • EN', 220),
@@ -52,7 +52,7 @@ test('lê número sozinho na linha', () => {
   assert.equal(result.info?.collectorNumber, '1410★');
 });
 
-test('ignora linhas abaixo da âncora', () => {
+test('ignores lines below the anchor', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN', 220),
@@ -62,7 +62,7 @@ test('ignora linhas abaixo da âncora', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('aceita o número duas linhas acima da âncora', () => {
+test('accepts the number two lines above the anchor', () => {
   const result = parseCollectorShot([
     line('R 0064', 180),
     line('JOHN AVON', 200),
@@ -72,14 +72,14 @@ test('aceita o número duas linhas acima da âncora', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('lê rodapé fundido em uma única linha', () => {
+test('reads a footer merged into a single line', () => {
   const result = parseCollectorShot([line('R 0064 BLB • EN', 200)]);
 
   assert.equal(result.info?.setCode, 'blb');
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('lê a sigla na linha de baixo mesmo com bullet/idioma errados', () => {
+test('reads the set code on the line below even with wrong bullet/language', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB E EN', 220),
@@ -89,7 +89,7 @@ test('lê a sigla na linha de baixo mesmo com bullet/idioma errados', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('rejeita número no formato PLST (SET-NÚMERO)', () => {
+test('rejects number in PLST format (SET-NUMBER)', () => {
   const result = parseCollectorShot([
     line('CLB-662', 200),
     line('PLST • EN', 220),
@@ -99,7 +99,7 @@ test('rejeita número no formato PLST (SET-NÚMERO)', () => {
   assert.equal(result.rejectReason, 'unsupported_number');
 });
 
-test('não confunde o nome do ilustrador com a sigla da edição', () => {
+test('does not confuse the illustrator name with the set code', () => {
   const result = parseCollectorShot([
     line('JOHN AVON', 200),
     line('064/280 R', 180),
@@ -109,14 +109,14 @@ test('não confunde o nome do ilustrador com a sigla da edição', () => {
   assert.equal(result.rejectReason, 'no_anchor');
 });
 
-test('rejeita quando só a âncora foi lida', () => {
+test('rejects when only the anchor was read', () => {
   const result = parseCollectorShot([line('BLB • EN', 220)]);
 
   assert.equal(result.info, null);
   assert.equal(result.rejectReason, 'no_number');
 });
 
-test('lê a âncora com a raridade fundida no fim da linha', () => {
+test('reads the anchor with rarity fused at the end of the line', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN R', 220),
@@ -127,7 +127,7 @@ test('lê a âncora com a raridade fundida no fim da linha', () => {
   assert.equal(result.candidate?.rule, 'strict');
 });
 
-test('lê a âncora com raridade e separador por espaço', () => {
+test('reads the anchor with rarity and space separator', () => {
   const result = parseCollectorShot([
     line('064/280', 200),
     line('BLB EN R', 220),
@@ -138,7 +138,7 @@ test('lê a âncora com raridade e separador por espaço', () => {
   assert.equal(result.candidate?.rule, 'strict');
 });
 
-test('aceita cada letra de raridade na cauda da âncora', () => {
+test('accepts each rarity letter in the anchor tail', () => {
   for (const rarity of ['C', 'U', 'R', 'M', 'S', 'L', 'P', 'T']) {
     const result = parseCollectorShot([
       line('R 0064', 200),
@@ -149,7 +149,7 @@ test('aceita cada letra de raridade na cauda da âncora', () => {
   }
 });
 
-test('letra de raridade fundida no idioma também é âncora estrita', () => {
+test('rarity letter fused into the language is also a strict anchor', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • ENR', 220),
@@ -159,7 +159,7 @@ test('letra de raridade fundida no idioma também é âncora estrita', () => {
   assert.equal(result.candidate?.rule, 'strict');
 });
 
-test('âncora segue estrita sem a raridade (e com pontuação na cauda)', () => {
+test('anchor remains strict without rarity (and with punctuation in the tail)', () => {
   const plain = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN', 220),
@@ -173,7 +173,7 @@ test('âncora segue estrita sem a raridade (e com pontuação na cauda)', () => 
   assert.equal(dotted.candidate?.rule, 'strict');
 });
 
-test('não trata cauda longa como raridade (cai para a regra frouxa)', () => {
+test('does not treat a long tail as rarity (falls back to the loose rule)', () => {
   const longTail = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN RARITY', 220),
@@ -187,14 +187,14 @@ test('não trata cauda longa como raridade (cai para a regra frouxa)', () => {
   assert.equal(wordTail.candidate?.rule, 'pair');
 });
 
-test('âncora com raridade sem número acima é no_number, não no_anchor', () => {
+test('anchor with rarity and no number above is no_number, not no_anchor', () => {
   const result = parseCollectorShot([line('BLB • EN R', 220)]);
 
   assert.equal(result.info, null);
   assert.equal(result.rejectReason, 'no_number');
 });
 
-test('corrige O no lugar de zero', () => {
+test('fixes O in place of zero', () => {
   const result = parseCollectorShot([
     line('R O064', 200),
     line('BLB • EN', 220),
@@ -203,7 +203,7 @@ test('corrige O no lugar de zero', () => {
   assert.equal(result.info?.collectorNumber, '64');
 });
 
-test('baixa a caixa do sufixo (0317Z -> 317z)', () => {
+test('lowercases the suffix (0317Z -> 317z)', () => {
   const result = parseCollectorShot([
     line('R 0317Z', 200),
     line('MH3 • EN', 220),
@@ -212,7 +212,7 @@ test('baixa a caixa do sufixo (0317Z -> 317z)', () => {
   assert.equal(result.info?.collectorNumber, '317z');
 });
 
-test('prefere a âncora de texto maior quando há outra carta no recorte', () => {
+test('prefers the anchor with larger text when another card is in the crop', () => {
   const result = parseCollectorShot([
     line('R 0064', 100, 10),
     line('BLB • EN', 120, 10),
@@ -224,20 +224,20 @@ test('prefere a âncora de texto maior quando há outra carta no recorte', () =>
   assert.equal(result.info?.collectorNumber, '125');
 });
 
-test('não lê texto de regras como rodapé', () => {
+test('does not read rules text as a footer', () => {
   assert.equal(
     parseCollectorShot([line('DEAL 3 DAMAGE TO ANY TARGET', 100)]).rejectReason,
     'no_anchor',
   );
 });
 
-test('normalizeCollectorNumber limpa zeros à esquerda e sufixos', () => {
+test('normalizeCollectorNumber strips leading zeros and suffixes', () => {
   assert.equal(normalizeCollectorNumber('0064'), '64');
   assert.equal(normalizeCollectorNumber('0317Z'), '317z');
   assert.equal(normalizeCollectorNumber('1410★'), '1410★');
 });
 
-test('expõe os candidatos com a regra que os encontrou', () => {
+test('exposes candidates with the rule that found them', () => {
   const result = parseCollectorShot([
     line('R 0064', 200),
     line('BLB • EN', 220),
@@ -249,7 +249,7 @@ test('expõe os candidatos com a regra que os encontrou', () => {
   assert.deepEqual(result.candidate, result.candidates[0]);
 });
 
-test('leitura frouxa também reporta a regra usada', () => {
+test('loose reading also reports the rule used', () => {
   const result = parseCollectorShot([
     line('064/280 R', 200),
     line('DMU e EN', 220),

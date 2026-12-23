@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * Remove o fundo chapado de uma arte de ícone, preservando o interior da arte.
+ * Removes the flat background from icon art while preserving the inside of the art.
  *
- * Por que flood fill e não colorkey: no ícone do MTG Scanner o fundo (#20232A)
- * e o preto do card (#000000) são vizinhos demais em RGB. Um keying global
- * apaga o interior do card junto. O que separa os dois é a conectividade —
- * só o fundo que TOCA A BORDA da imagem deve virar transparente.
+ * Why flood fill and not colorkey: in the MTG Scanner icon, the background
+ * (#20232A) and the card black (#000000) are too close in RGB. A global keying
+ * removes the inside of the card too. What separates them is connectivity —
+ * only the background TOUCHING THE IMAGE BORDER should become transparent.
  *
- * Uso:
- *   node scripts/unkey-bg.mjs <entrada.png> <saida.png> [tolerância]
+ * Usage:
+ *   node scripts/unkey-bg.mjs <input.png> <output.png> [tolerance]
  *
- * Exemplo:
+ * Example:
  *   node scripts/unkey-bg.mjs assets/android-icon-foreground.png /tmp/fg.png 14
  *
- * Saída: PNG RGBA 8-bit, mesma dimensão da entrada.
+ * Output: 8-bit RGBA PNG, same dimensions as the input.
  */
 
 import fs from 'node:fs';
@@ -31,13 +31,14 @@ const CRC_TABLE = (() => {
 
 function crc32(buf) {
   let c = -1;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  for (let i = 0; i < buf.length; i++)
+    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
   return (c ^ -1) >>> 0;
 }
 
 function readChunks(file) {
   const buf = fs.readFileSync(file);
-  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error(`${file}: não é PNG`);
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error(`${file}: not a PNG`);
   const chunks = [];
   let off = 8;
   while (off < buf.length) {
@@ -49,7 +50,7 @@ function readChunks(file) {
   return chunks;
 }
 
-/** Decodifica PNG 8-bit (grayscale, RGB, RGBA ou palette) para RGBA. */
+/** Decodes 8-bit PNG (grayscale, RGB, RGBA, or palette) to RGBA. */
 function decodePng(file) {
   const chunks = readChunks(file);
   const ihdr = chunks.find((c) => c.type === 'IHDR').data;
@@ -58,13 +59,16 @@ function decodePng(file) {
   const bitDepth = ihdr[8];
   const colorType = ihdr[9];
   const interlace = ihdr[12];
-  if (bitDepth !== 8) throw new Error(`bit depth ${bitDepth} não suportado (use 8)`);
-  if (interlace !== 0) throw new Error('PNG entrelaçado não suportado');
+  if (bitDepth !== 8)
+    throw new Error(`bit depth ${bitDepth} not supported (use 8)`);
+  if (interlace !== 0) throw new Error('interlaced PNG not supported');
 
   const bpp = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
-  if (!bpp) throw new Error(`color type ${colorType} não suportado`);
+  if (!bpp) throw new Error(`color type ${colorType} not supported`);
 
-  const raw = zlib.inflateSync(Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data)));
+  const raw = zlib.inflateSync(
+    Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data)),
+  );
   const stride = width * bpp;
   const pixels = Buffer.alloc(height * stride);
   let pos = 0;
@@ -73,7 +77,10 @@ function decodePng(file) {
     const filter = raw[pos++];
     const line = raw.subarray(pos, pos + stride);
     pos += stride;
-    const prev = y > 0 ? pixels.subarray((y - 1) * stride, y * stride) : Buffer.alloc(stride);
+    const prev =
+      y > 0
+        ? pixels.subarray((y - 1) * stride, y * stride)
+        : Buffer.alloc(stride);
     const cur = pixels.subarray(y * stride, (y + 1) * stride);
 
     for (let x = 0; x < stride; x++) {
@@ -98,9 +105,12 @@ function decodePng(file) {
   const rgba = Buffer.alloc(width * height * 4);
   for (let i = 0, o = 0; i < width * height; i++, o += bpp) {
     rgba[i * 4] = pixels[o];
-    rgba[i * 4 + 1] = colorType === 0 || colorType === 4 ? pixels[o] : pixels[o + 1];
-    rgba[i * 4 + 2] = colorType === 0 || colorType === 4 ? pixels[o] : pixels[o + 2];
-    rgba[i * 4 + 3] = colorType === 6 ? pixels[o + 3] : colorType === 4 ? pixels[o + 1] : 255;
+    rgba[i * 4 + 1] =
+      colorType === 0 || colorType === 4 ? pixels[o] : pixels[o + 1];
+    rgba[i * 4 + 2] =
+      colorType === 0 || colorType === 4 ? pixels[o] : pixels[o + 2];
+    rgba[i * 4 + 3] =
+      colorType === 6 ? pixels[o + 3] : colorType === 4 ? pixels[o + 1] : 255;
   }
 
   return { width, height, rgba };
@@ -140,7 +150,9 @@ function encodeRgbaPng(width, height, rgba) {
 function main() {
   const [input, output, toleranceArg] = process.argv.slice(2);
   if (!input || !output) {
-    console.error('uso: node scripts/unkey-bg.mjs <entrada.png> <saida.png> [tolerância=14]');
+    console.error(
+      'usage: node scripts/unkey-bg.mjs <input.png> <output.png> [tolerance=14]',
+    );
     process.exit(1);
   }
   const tolerance = Number(toleranceArg ?? 14);
@@ -148,7 +160,7 @@ function main() {
   const { width, height, rgba } = decodePng(input);
   const total = width * height;
 
-  // Cor de fundo = média dos quatro cantos (inset de 1px para evitar borda).
+  // Background color = average of the four corners (1px inset to avoid the edge).
   const cornerIdx = [
     1 * width + 1,
     1 * width + (width - 2),
@@ -167,7 +179,7 @@ function main() {
   bg = Math.round(bg / 4);
   bb = Math.round(bb / 4);
 
-  // Distância Chebyshev ao fundo: barata e suficiente para fundo chapado.
+  // Chebyshev distance to the background: cheap and sufficient for a flat background.
   const dist = (i) =>
     Math.max(
       Math.abs(rgba[i * 4] - br),
@@ -175,9 +187,9 @@ function main() {
       Math.abs(rgba[i * 4 + 2] - bb),
     );
 
-  // BFS a partir de toda a borda: só o fundo conectado ao exterior é removido.
-  // Candidatos são filtrados na entrada, então cada pixel entra na fila no máximo
-  // uma vez — a fila nunca passa de `total` posições.
+  // BFS from the whole border: only background connected to the outside is removed.
+  // Candidates are filtered on entry, so each pixel enters the queue at most
+  // once — the queue never exceeds `total` positions.
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
@@ -215,8 +227,8 @@ function main() {
 
   fs.writeFileSync(output, encodeRgbaPng(width, height, rgba));
   console.log(
-    `fundo rgb(${br},${bg},${bb}) | tolerância ${tolerance} | ` +
-      `${cleared} px limpos (${((cleared / total) * 100).toFixed(1)}%) -> ${output}`,
+    `background rgb(${br},${bg},${bb}) | tolerance ${tolerance} | ` +
+      `${cleared} px cleared (${((cleared / total) * 100).toFixed(1)}%) -> ${output}`,
   );
 }
 

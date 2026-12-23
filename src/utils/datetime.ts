@@ -1,16 +1,10 @@
-/**
- * Estado relativo de uma atualização, pronto para tradução — a função é
- * deliberadamente agnóstica de idioma; a tela escolhe a chave/plural.
- */
 export type RelativeUpdateKind = 'never' | 'now' | 'minutes' | 'hours' | 'days';
 
 export interface RelativeUpdate {
   kind: RelativeUpdateKind;
-  /** Quantidade da unidade (ignorado para 'never' e 'now'). */
   value: number;
 }
 
-/** Reduz um timestamp para "agora", "há N min/h/d" ou "nunca". */
 export function getRelativeUpdate(
   timestamp: number | null,
   now = Date.now(),
@@ -39,10 +33,6 @@ export function getRelativeUpdate(
   return { kind: 'days', value: Math.floor(hours / 24) };
 }
 
-/**
- * Formata um timestamp como data curta no padrão do locale ativo:
- * "15/11/2026" em pt-BR, "11/15/2026" em en-US.
- */
 export function formatShortDate(
   timestamp: number | null,
   locale: string,

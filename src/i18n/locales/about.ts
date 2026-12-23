@@ -18,7 +18,6 @@ export interface AboutCreditGroup {
   items: AboutCreditItem[];
 }
 
-/** Conteúdo longo da tela Sobre, por idioma. */
 export interface AboutContent {
   intro: string;
   howItWorks: AboutStep[];

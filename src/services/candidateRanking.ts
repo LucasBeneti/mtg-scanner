@@ -1,19 +1,9 @@
 import type { SetCodeRepair } from './setCodeRepair';
 
-/**
- * Ordena os candidatos de OCR para uma **única** consulta à Scryfall.
- *
- * A ordem é a da confiança: leitura exata de uma edição real primeiro, depois
- * a mesma leitura com a sigla corrigida, depois as demais leituras do parser
- * (cada uma com sua sigla corrigida). Tudo entra em um `POST /cards/collection`
- * só, então o custo de considerar 6 hipóteses é o mesmo de considerar 1.
- */
-
 export type RankedRule = 'strict' | 'same_line' | 'pair';
 
 export interface RankableCandidate {
   setCode: string;
-  /** Número já normalizado (sem zeros à esquerda). */
   collectorNumber: string;
   rule: RankedRule | null;
 }
@@ -21,10 +11,8 @@ export interface RankableCandidate {
 export interface RankedCandidate {
   setCode: string;
   collectorNumber: string;
-  /** Sigla como o OCR leu, antes de qualquer correção. */
   rawSetCode: string;
   setRepaired: boolean;
-  /** A sigla resolve para uma edição real (exata ou corrigida). */
   setKnown: boolean;
   rule: RankedRule | null;
   rank: number;
@@ -69,7 +57,6 @@ export function rankCandidates(
     });
   };
 
-  // 1ª passada: leitura exata + sigla corrigida, por candidato.
   for (const candidate of candidates) {
     const fixed = repair(candidate.setCode);
 
@@ -83,8 +70,6 @@ export function rankCandidates(
     );
   }
 
-  // 2ª passada: sigla crua quando a correção não existiu (pode ser uma edição
-  // que a lista local ainda não conhece).
   for (const candidate of candidates) {
     if (repair(candidate.setCode)) {
       continue;
@@ -103,15 +88,6 @@ export function rankCandidates(
   return ranked;
 }
 
-/**
- * Escolhe a hipótese do resgate de tiro rejeitado.
- *
- * O resgate só consulta quando as leituras que **são** edições reais apontam
- * para uma única impressão. Duas hipóteses válidas diferentes são discordância
- * de verdade: melhor devolver "não consegui" do que arriscar a carta errada.
- * Sem nenhuma hipótese válida (só leitura crua), também não resgata — lixo
- * sozinho não vira requisição.
- */
 export function pickRescueCandidate(
   ranked: readonly RankedCandidate[],
 ): RankedCandidate | null {

@@ -3,20 +3,8 @@ import { parseManualInput } from './collectorParser';
 import { readCollectorFromPhoto, deleteFileQuietly } from './ocrPipeline';
 import type { Size } from '../types/geometry';
 
-/**
- * Corpus de fotos reais para medir o OCR (só em desenvolvimento).
- *
- * A foto em resolução cheia é a única coisa que precisa vir da câmera: todos
- * os recortes, formatos e pré-processamentos são deriváveis offline da mesma
- * foto. Guardar o par (foto, gabarito) permite rodar o replay a cada mudança
- * de pipeline e comparar "acertou a impressão" entre variantes.
- *
- * As fotos ficam no sandbox do app (mostram arte de carta), nunca no repo.
- */
-
 export interface CorpusEntry {
   id: string;
-  /** URI `file://` dentro do diretório do corpus. */
   photoUri: string;
   setCode: string;
   collectorNumber: string;
@@ -93,11 +81,6 @@ async function writeIndex(entries: CorpusEntry[]): Promise<void> {
   await file.write(JSON.stringify(entries));
 }
 
-/**
- * Copia a foto para o corpus junto do gabarito digitado ("BLB 64").
- * Reaproveita `parseManualInput` para o gabarito ter o mesmo formato do resto
- * do app.
- */
 export async function saveCorpusEntry(params: {
   photoUri: string;
   truth: string;
@@ -106,7 +89,7 @@ export async function saveCorpusEntry(params: {
   const parsed = parseManualInput(params.truth);
 
   if (!parsed) {
-    throw new Error('Gabarito inválido: use o formato "BLB 64".');
+    throw new Error('Invalid ground truth: use the format "BLB 64".');
   }
 
   const directory = ensureCorpusDirectory();
@@ -153,10 +136,6 @@ export async function clearCorpus(): Promise<void> {
   await writeIndex([]);
 }
 
-/**
- * Roda o pipeline inteiro em cada foto do corpus e compara com o gabarito.
- * "Exato" = a impressão devolvida é a mesma da carta fotografada.
- */
 export async function replayCorpus(viewport: Size): Promise<ReplaySummary> {
   const entries = await listCorpusEntries();
   const rows: ReplayRow[] = [];

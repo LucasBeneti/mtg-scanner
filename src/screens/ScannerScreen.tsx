@@ -223,8 +223,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     listId: activeListId,
   });
 
-  // Remove o recorte anterior só depois que o novo já está na tela, para não
-  // quebrar a miniatura do painel de debug.
   useEffect(() => {
     const currentUri = debugSnapshot?.croppedUri;
     if (!currentUri) {
@@ -291,7 +289,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
             setListModeError('scanner.listNotFound');
           }
         } catch (error) {
-          console.warn('[lists] falha ao carregar lista ativa', error);
+          console.warn('[lists] failed to load active list', error);
 
           if (active) {
             setActiveList(null);
@@ -333,7 +331,7 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
 
         setExistingItems({ listId, cardId, quantities });
       } catch (error) {
-        console.warn('[lists] falha ao carregar quantidades existentes', error);
+        console.warn('[lists] failed to load existing quantities', error);
 
         if (active) {
           setExistingItems({
@@ -582,7 +580,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
           modes: ['AF'],
         });
       } catch {
-        // Câmera não pronta ou metering AF não suportado: segue com o foco atual.
         focusLockedRef.current = wasLocked;
       }
     },
@@ -644,7 +641,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     let currentPhoto: CapturedPhoto | null = null;
     let readResult: ShotReadResult | null = null;
 
-    /** Captura uma foto e normaliza o URI. */
     const capturePhoto = async (): Promise<CapturedPhoto> => {
       setShotState('capturing');
       const captureStartedAt = Date.now();
@@ -663,7 +659,6 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
       };
     };
 
-    /** Roda a escada de recortes na foto atual. */
     const readPhoto = (photo: CapturedPhoto): Promise<ShotReadResult> => {
       setShotState('reading');
 
@@ -675,14 +670,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
     };
 
     try {
-      // O disparo nunca mexe no foco: a foto sai com o foco atual (AF contínuo
-      // padrão ou a trava definida pelo toque do usuário). Uma foto: todos os
-      // recortes derivam dela.
       currentPhoto = await capturePhoto();
       readResult = await readPhoto(currentPhoto);
 
-      // 3. Foto tremida tem recorte ilegível: uma recaptura automática custa
-      //    menos do que pedir ao usuário para apertar de novo num frame ruim.
       if (!readResult.info && readResult.croppedUri) {
         blurScore = await measureBlurFromFile(readResult.croppedUri);
 
@@ -889,7 +879,9 @@ export function ScannerScreen({ activeListId = null }: ScannerScreenProps) {
   const handleCameraConfigured = useCallback(() => {
     setIsCameraConfigured(true);
     void photoOutput
-      .prepareSettings([{ flashMode: 'off', enableDistortionCorrection: false }])
+      .prepareSettings([
+        { flashMode: 'off', enableDistortionCorrection: false },
+      ])
       .catch(() => undefined);
   }, [photoOutput]);
 

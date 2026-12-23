@@ -1,12 +1,5 @@
 import { getDatabase } from '../db/database';
 
-/**
- * Preferências e cotações em um key-value simples, na mesma conexão do resto
- * do app. Valores são serializados em JSON.
- *
- * Usar a conexão compartilhada (em vez de uma segunda conexão) evita
- * `SQLITE_BUSY` quando uma escrita concorre com as transações de preços.
- */
 export async function getSetting<T>(key: string): Promise<T | null> {
   const db = await getDatabase();
   const row = await db.getFirstAsync<{ value: string }>(
@@ -19,7 +12,6 @@ export async function getSetting<T>(key: string): Promise<T | null> {
   try {
     return JSON.parse(row.value) as T;
   } catch {
-    // Valor corrompido: trata como ausente em vez de quebrar a tela.
     return null;
   }
 }

@@ -6,15 +6,9 @@ import { fonts, scannerColors as colors } from '../theme/tokens';
 import type { Rect } from '../types/geometry';
 
 interface CameraOverlayProps {
-  /** Moldura calculada com `cardFrameRect` (coordenadas da view). */
   frame: Rect | null;
 }
 
-/**
- * Overlay do scanner: desenha a moldura da carta e a sub-caixa do rodapé. A
- * moldura vem pronta do scanner para o guia e o ponto de foco usarem o mesmo
- * retângulo.
- */
 export const CameraOverlay = React.memo(function CameraOverlay({
   frame,
 }: CameraOverlayProps) {
@@ -28,9 +22,7 @@ export const CameraOverlay = React.memo(function CameraOverlay({
 
   return (
     <View style={styles.overlayContainer} pointerEvents='none'>
-      <View
-        style={[styles.topHintWrapper, { top: Math.max(8, frame.y - 72) }]}
-      >
+      <View style={[styles.topHintWrapper, { top: Math.max(8, frame.y - 72) }]}>
         <View style={styles.topHintContainer}>
           <Text style={styles.topHintTitle}>{t('scanner.frameTitle')}</Text>
           <Text style={styles.topHintSubtitle}>

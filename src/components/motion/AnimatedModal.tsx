@@ -23,24 +23,14 @@ import { durations, enterSpring } from '../../theme/motion';
 import { makeStyles } from '../../theme/makeStyles';
 
 interface AnimatedModalProps {
-  /** Chamado após a animação de saída terminar; o pai deve desmontar. */
   onClose: () => void;
-  /** Toque no scrim fecha o modal. Default true. */
   closeOnBackdropPress?: boolean;
-  /** Envolve o conteúdo em KeyboardAvoidingView (modais com input). */
   avoidKeyboard?: boolean;
-  /** Bloqueia fechamento (ex.: enquanto salva). Default true. */
   canClose?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
-/**
- * Shell de modal com entrada (scrim fade + conteúdo sobe com spring) e
- * saída animadas. O pai monta/desmonta condicionalmente; `onClose` só é
- * chamado depois da animação de saída, evitando o desaparecimento seco
- * do `animationType='fade'` nativo.
- */
 export function AnimatedModal({
   onClose,
   closeOnBackdropPress = true,

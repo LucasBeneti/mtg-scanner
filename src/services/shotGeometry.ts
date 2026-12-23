@@ -1,23 +1,12 @@
 import type { Rect, Size } from '../types/geometry';
 
-/**
- * Geometria do scanner em um só lugar: moldura da carta, janela do rodapé,
- * mapeamento view → foto e a escada de recortes usada pelo OCR.
- *
- * Este módulo é puro (só importa tipos) para poder ser testado no node.
- */
-
 const CARD_FRAME = {
-  /** Largura da moldura como fração da largura do container */
   widthFraction: 0.78,
-  /** Proporção real de uma carta de Magic (63mm x 88mm) */
   aspectRatio: 88 / 63,
-  /** Limite máximo da altura da carta em relação à altura do container */
   maxHeightFraction: 0.64,
 } as const;
 
 const COLLECTOR_BOX = {
-  /** Percentuais da sub-caixa em relação à moldura da carta */
   leftFraction: 0.03,
   bottomFraction: 0.025,
   widthFraction: 0.56,
@@ -31,28 +20,15 @@ const TITLE_BOX = {
   heightFraction: 0.095,
 } as const;
 
-/**
- * O preview da câmera preenche a tela (`resizeMode='cover'`) com um stream
- * 4:3 — a mesma proporção da foto. É essa premissa que permite mapear o guia
- * desenhado na tela para a foto. Vision-camera não expõe o tamanho do stream,
- * então a premissa é verificada pelo overlay do painel de debug.
- */
 export const PREVIEW_ASPECT = 4 / 3;
 
-/** Escala da carta em relação ao guia que a escada de recortes tenta cobrir. */
 export const CARD_SCALES = [1, 1.15, 0.85] as const;
 
-/** Margem aplicada em volta da janela do rodapé, como fração da janela. */
 export const CROP_PADDING = 0.12;
 
-/** Abaixo disso o recorte não compensa o custo do OCR. */
 const MIN_CROP_WIDTH = 96;
 const MIN_CROP_HEIGHT = 40;
 
-/**
- * Moldura da carta em coordenadas da view, sempre centralizada e com a
- * proporção real de uma carta (nunca distorce o guia).
- */
 export function cardFrameRect(container: Size): Rect {
   const maxWidth = container.width * CARD_FRAME.widthFraction;
   const height = Math.round(
@@ -71,10 +47,6 @@ export function cardFrameRect(container: Size): Rect {
   };
 }
 
-/**
- * Sub-caixa do rodapé (SET • NÚMERO) em coordenadas da view. É a mesma região
- * usada como guia, como ponto de foco e como base dos recortes de OCR.
- */
 export function collectorBoxRect(frame: Rect): Rect {
   const width = Math.round(frame.width * COLLECTOR_BOX.widthFraction);
   const height = Math.round(frame.height * COLLECTOR_BOX.heightFraction);
@@ -91,7 +63,6 @@ export function collectorBoxRect(frame: Rect): Rect {
   };
 }
 
-/** Faixa do título (nome + custo de mana) em coordenadas da view. */
 export function titleBoxRect(frame: Rect): Rect {
   return {
     x: Math.round(frame.x + frame.width * TITLE_BOX.leftFraction),
@@ -101,10 +72,6 @@ export function titleBoxRect(frame: Rect): Rect {
   };
 }
 
-/**
- * Recorte único do título: união da faixa do título nas mesmas escalas da
- * escada do rodapé (±15 %) — um OCR só cobre carta no guia, maior ou menor.
- */
 export function titleBandRect(container: Size): Rect {
   const frame = cardFrameRect(container);
   const center = { x: container.width / 2, y: container.height / 2 };
@@ -125,17 +92,11 @@ export function titleBandRect(container: Size): Rect {
 }
 
 export interface CoverMapping {
-  /** Pixels da view por pixel da foto. */
   scale: number;
-  /** Deslocamento (negativo) em pixels da view do canto superior esquerdo da foto. */
   offsetX: number;
   offsetY: number;
 }
 
-/**
- * Mapeamento de um preview `cover` (preenche a tela, cortando as sobras) para
- * a foto: `viewX = photoX * scale + offsetX`.
- */
 export function coverMapping(viewport: Size, photo: Size): CoverMapping {
   if (
     !isPositive(viewport.width) ||
@@ -158,7 +119,6 @@ export function coverMapping(viewport: Size, photo: Size): CoverMapping {
   };
 }
 
-/** Converte um retângulo da view para pixels da foto (limitado à foto). */
 export function viewRectToPhotoRect(
   rect: Rect,
   viewport: Size,
@@ -181,24 +141,11 @@ export type ShotVariantId = 'base' | 'closer' | 'farther' | 'contrast' | 'wide';
 
 export interface ShotVariant {
   id: ShotVariantId;
-  /** Escala da carta em relação ao guia (1 = carta encaixada na moldura). */
   cardScale: number;
-  /** Precisa de realce de contraste antes do OCR. */
   enhanced: boolean;
-  /** Região a recortar, em pixels da foto. */
   rect: Rect;
 }
 
-/**
- * Escada de recortes, em ordem de tentativa.
- *
- * Todas as variantes derivam do **mesmo** retângulo que desenha a caixa
- * amarela do guia: o recorte usa exatamente a região que o usuário foi
- * instruído a preencher. As variantes de escala cobrem o erro humano mais
- * comum (carta um pouco mais perto ou mais longe que a moldura). O recorte
- * amplo é a última rede de segurança para carta pequena, quando nenhuma das
- * escalas acerta o rodapé.
- */
 export function buildShotVariants(viewport: Size, photo: Size): ShotVariant[] {
   const frame = cardFrameRect(viewport);
   const center = { x: viewport.width / 2, y: viewport.height / 2 };

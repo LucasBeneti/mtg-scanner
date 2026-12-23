@@ -14,12 +14,12 @@ function line(text: string, top: number, height = 16): OcrLine {
   return { text, top, left: 0, width: 100, height };
 }
 
-/** Rodapé 2023+ completo: o parser acerta pela regra estrita. */
+/** Complete 2023+ footer: the parser succeeds with the strict rule. */
 function strictLines(): OcrLine[] {
   return [line('R 0064', 200), line('BLB • EN', 220)];
 }
 
-/** Rodapé lido com o bullet trocado por uma letra: só a regra frouxa pega. */
+/** Footer read with the bullet swapped for a letter: only the loose rule catches it. */
 function looseLines(setName: string): OcrLine[] {
   return [line('064/280 R', 200), line(`${setName} e EN`, 220)];
 }
@@ -28,7 +28,7 @@ function attempt(variantId: string, lines: OcrLine[]): LadderAttempt {
   return { variantId, parsed: parseCollectorShot(lines), durationMs: 90 };
 }
 
-test('aceita na hora quando a âncora estrita foi lida', () => {
+test('accepts immediately when the strict anchor was read', () => {
   const decision = evaluateAttempts([attempt('base', strictLines())], {
     elapsedMs: 100,
     hasMore: true,
@@ -43,7 +43,7 @@ test('aceita na hora quando a âncora estrita foi lida', () => {
   assert.equal(decision.kind === 'accept' && decision.rule, 'strict');
 });
 
-test('leitura frouxa sozinha continua a escada', () => {
+test('a loose reading alone continues the ladder', () => {
   const decision = evaluateAttempts([attempt('base', looseLines('DMU'))], {
     elapsedMs: 100,
     hasMore: true,
@@ -52,7 +52,7 @@ test('leitura frouxa sozinha continua a escada', () => {
   assert.deepEqual(decision, { kind: 'continue' });
 });
 
-test('duas leituras frouxas iguais confirmam o código', () => {
+test('two equal loose readings confirm the code', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('DMU')), attempt('farther', looseLines('DMU'))],
     { elapsedMs: 200, hasMore: true },
@@ -63,7 +63,7 @@ test('duas leituras frouxas iguais confirmam o código', () => {
   assert.equal(decision.kind === 'accept' && decision.rule, 'pair');
 });
 
-test('duas leituras frouxas diferentes rejeitam por discordância', () => {
+test('two different loose readings reject as disagreement', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('DMU')), attempt('farther', looseLines('MKM'))],
     { elapsedMs: 200, hasMore: false },
@@ -72,7 +72,7 @@ test('duas leituras frouxas diferentes rejeitam por discordância', () => {
   assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
 });
 
-test('discordância ainda deixa tentar outro degrau dentro do orçamento', () => {
+test('disagreement still allows trying another rung within budget', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('DMU')), attempt('farther', looseLines('MKM'))],
     { elapsedMs: 200, hasMore: true },
@@ -81,7 +81,7 @@ test('discordância ainda deixa tentar outro degrau dentro do orçamento', () =>
   assert.deepEqual(decision, { kind: 'continue' });
 });
 
-test('uma leitura frouxa sem orçamento é "não confirmado", não "não lido"', () => {
+test('a loose reading without budget is "unconfirmed", not "no read"', () => {
   const decision = evaluateAttempts([attempt('base', looseLines('DMU'))], {
     elapsedMs: 100,
     hasMore: false,
@@ -90,7 +90,7 @@ test('uma leitura frouxa sem orçamento é "não confirmado", não "não lido"',
   assert.deepEqual(decision, { kind: 'reject', reason: 'unconfirmed' });
 });
 
-test('para de tentar degraus quando o orçamento de OCR acabou', () => {
+test('stops trying rungs when the OCR budget is spent', () => {
   const decision = evaluateAttempts([], {
     elapsedMs: OCR_DEADLINE_MS - MIN_RUNG_BUDGET_MS + 1,
     hasMore: true,
@@ -99,7 +99,7 @@ test('para de tentar degraus quando o orçamento de OCR acabou', () => {
   assert.equal(decision.kind, 'reject');
 });
 
-test('sem nenhuma leitura, reporta o motivo mais informativo', () => {
+test('with no readings, reports the most informative reason', () => {
   const anchorOnly = attempt('base', [line('BLB • EN', 220)]);
   const empty = attempt('farther', []);
 
@@ -111,7 +111,7 @@ test('sem nenhuma leitura, reporta o motivo mais informativo', () => {
   assert.deepEqual(decision, { kind: 'reject', reason: 'no_number' });
 });
 
-test('candidatos são ordenados por confiança da regra', () => {
+test('candidates are ordered by rule confidence', () => {
   const candidates = collectCandidates([
     attempt('base', looseLines('DMU')),
     attempt('closer', strictLines()),
@@ -131,7 +131,7 @@ function repairStub(raw: string): SetCodeRepair | null {
   return null;
 }
 
-test('siglas que corrigem para a mesma edição votam juntas', () => {
+test('set codes that repair to the same set vote together', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('BL8')), attempt('farther', looseLines('BLB'))],
     { elapsedMs: 200, hasMore: false, repair: repairStub },
@@ -145,7 +145,7 @@ test('siglas que corrigem para a mesma edição votam juntas', () => {
   });
 });
 
-test('o consenso prefere a leitura exata mesmo com score menor', () => {
+test('consensus prefers the exact reading even with a lower score', () => {
   const misread = attempt('base', [
     line('064/280 R', 200, 30),
     line('BL8 e EN', 220, 30),
@@ -168,7 +168,7 @@ test('o consenso prefere a leitura exata mesmo com score menor', () => {
   );
 });
 
-test('siglas igualmente corrigidas escolhem o representante de maior score', () => {
+test('equally repaired set codes choose the highest-score representative', () => {
   const closer = attempt('base', [
     line('064/280 R', 200, 30),
     line('BL8 e EN', 220, 30),
@@ -191,7 +191,7 @@ test('siglas igualmente corrigidas escolhem o representante de maior score', () 
   );
 });
 
-test('sigla sem correção possível vota pela leitura crua', () => {
+test('set code with no possible repair votes by the raw reading', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('BL8')), attempt('farther', looseLines('DMU'))],
     { elapsedMs: 200, hasMore: false, repair: repairStub },
@@ -200,7 +200,7 @@ test('sigla sem correção possível vota pela leitura crua', () => {
   assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
 });
 
-test('correção da sigla não fabrica consenso com uma leitura só', () => {
+test('set code repair does not fabricate consensus from a single reading', () => {
   const decision = evaluateAttempts([attempt('base', looseLines('BL8'))], {
     elapsedMs: 200,
     hasMore: false,
@@ -210,7 +210,7 @@ test('correção da sigla não fabrica consenso com uma leitura só', () => {
   assert.deepEqual(decision, { kind: 'reject', reason: 'unconfirmed' });
 });
 
-test('sem repair, siglas com uma letra trocada seguem sendo discordância', () => {
+test('without repair, set codes with one swapped letter remain a disagreement', () => {
   const decision = evaluateAttempts(
     [attempt('base', looseLines('BL8')), attempt('farther', looseLines('BLB'))],
     { elapsedMs: 200, hasMore: false },
@@ -225,9 +225,9 @@ function repairHob(raw: string): SetCodeRepair | null {
   return null;
 }
 
-test('leitura exata vence recortes que só leram texto de regra', () => {
-  // Traço real (corpus HOB): base e farther caem no texto de regra
-  // ("equip 1"), que se repete entre recortes; closer lê o rodapé real.
+test('exact reading beats crops that only read rules text', () => {
+  // Real trace (HOB corpus): base and farther fall on rules text
+  // ("equip 1"), which repeats across crops; closer reads the real footer.
   const garbage = () => attempt('base', looseLines('EQUIP'));
   const footer = () => attempt('closer', looseLines('HOB'));
 
@@ -242,7 +242,7 @@ test('leitura exata vence recortes que só leram texto de regra', () => {
   assert.equal(decision.kind === 'accept' && decision.rule, 'pair');
 });
 
-test('só lixo provável rejeita sem fabricar consenso', () => {
+test('only likely garbage rejects without fabricating consensus', () => {
   const garbage = () => attempt('base', looseLines('EQUIP'));
 
   const decision = evaluateAttempts([garbage(), garbage()], {
@@ -254,7 +254,7 @@ test('só lixo provável rejeita sem fabricar consenso', () => {
   assert.deepEqual(decision, { kind: 'reject', reason: 'disagreement' });
 });
 
-test('leitura corrigida sozinha não é resgatada por lixo ao redor', () => {
+test('a lone repaired reading is not rescued by surrounding garbage', () => {
   const decision = evaluateAttempts(
     [
       attempt('base', looseLines('BL8')),

@@ -410,7 +410,6 @@ export const CardResultSheet = React.memo(function CardResultSheet({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          {/* Cabeçalho da carta */}
           <View style={styles.headerRow}>
             {imageSource && !imageFailed ? (
               <Image
@@ -420,7 +419,7 @@ export const CardResultSheet = React.memo(function CardResultSheet({
                 onError={(event) => {
                   setImageFailure({ cardId: card.id, failed: true });
                   console.warn(
-                    '[card-image] falha ao carregar',
+                    '[card-image] failed to load',
                     event.nativeEvent.error,
                   );
                 }}
@@ -474,7 +473,6 @@ export const CardResultSheet = React.memo(function CardResultSheet({
             </View>
           </View>
 
-          {/* Destaque do preço selecionado */}
           <View style={styles.mainPriceBox}>
             <Text style={styles.mainPriceLabel}>
               {t('cardSheet.scryfallPrice', { finish: activeFinish.label })}
@@ -575,7 +573,6 @@ export const CardResultSheet = React.memo(function CardResultSheet({
             />
           ) : null}
 
-          {/* Texto Oracle / Regras */}
           {oracleText ? (
             <View style={styles.oracleBox}>
               <Text style={styles.oracleTitle}>

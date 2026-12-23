@@ -6,7 +6,7 @@ import { createSetCodeIndex } from '../setCodeRepair.ts';
 const index = createSetCodeIndex(['blb', 'mkm', 'dmu', 'sir']);
 const repair = (raw: string) => index.repair(raw);
 
-test('leitura exata de uma edição real vem primeiro', () => {
+test('exact reading of a real set comes first', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'blb', collectorNumber: '64', rule: 'strict' },
@@ -21,7 +21,7 @@ test('leitura exata de uma edição real vem primeiro', () => {
   assert.equal(ranked[1].setCode, 'mkm');
 });
 
-test('sigla corrigida entra na frente das leituras menos confiáveis', () => {
+test('repaired set code ranks ahead of less reliable readings', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'BL8', collectorNumber: '64', rule: 'strict' },
@@ -35,7 +35,7 @@ test('sigla corrigida entra na frente das leituras menos confiáveis', () => {
   assert.equal(ranked[0].rawSetCode, 'bl8');
 });
 
-test('sigla desconhecida é mantida como hipótese', () => {
+test('unknown set code is kept as a hypothesis', () => {
   const ranked = rankCandidates(
     [{ setCode: 'zzz', collectorNumber: '1', rule: 'same_line' }],
     repair,
@@ -46,7 +46,7 @@ test('sigla desconhecida é mantida como hipótese', () => {
   assert.equal(ranked[0].setRepaired, false);
 });
 
-test('remove duplicatas e respeita o limite da consulta', () => {
+test('removes duplicates and respects the query limit', () => {
   const candidates = Array.from({ length: 12 }, (_, i) => ({
     setCode: 'blb',
     collectorNumber: String(i + 1),
@@ -64,7 +64,7 @@ test('remove duplicatas e respeita o limite da consulta', () => {
   );
 });
 
-test('candidato sem número não entra', () => {
+test('candidate without a number is excluded', () => {
   const ranked = rankCandidates(
     [{ setCode: 'blb', collectorNumber: '', rule: 'strict' }],
     repair,
@@ -73,7 +73,7 @@ test('candidato sem número não entra', () => {
   assert.equal(ranked.length, 0);
 });
 
-test('resgate aceita uma única impressão real mesmo com lixo cru na lista', () => {
+test('rescue accepts a single real printing even with raw garbage in the list', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'zzz', collectorNumber: '1', rule: 'same_line' },
@@ -88,7 +88,7 @@ test('resgate aceita uma única impressão real mesmo com lixo cru na lista', ()
   assert.equal(rescue?.collectorNumber, '64');
 });
 
-test('resgate recusa duas hipóteses reais diferentes', () => {
+test('rescue rejects two different real hypotheses', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'blb', collectorNumber: '64', rule: 'same_line' },
@@ -100,7 +100,7 @@ test('resgate recusa duas hipóteses reais diferentes', () => {
   assert.equal(pickRescueCandidate(ranked), null);
 });
 
-test('resgate recusa quando só há leituras cruas sem edição real', () => {
+test('rescue rejects when only raw readings without a real set exist', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'zzz', collectorNumber: '1', rule: 'same_line' },
@@ -112,7 +112,7 @@ test('resgate recusa quando só há leituras cruas sem edição real', () => {
   assert.equal(pickRescueCandidate(ranked), null);
 });
 
-test('resgate aceita leituras que corrigem para a mesma impressão', () => {
+test('rescue accepts readings that repair to the same printing', () => {
   const ranked = rankCandidates(
     [
       { setCode: 'BL8', collectorNumber: '64', rule: 'same_line' },

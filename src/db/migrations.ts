@@ -7,11 +7,6 @@ interface Migration {
   up: (db: SQLiteDatabase) => Promise<void>;
 }
 
-/**
- * Adiciona uma coluna só se ela ainda não existir. Uma migration interrompida
- * no meio (app morto no Android) não avança `user_version`, então o retry
- * precisa ser idempotente para não falhar com "duplicate column name".
- */
 async function addColumnIfMissing(
   db: SQLiteDatabase,
   table: string,
@@ -81,7 +76,6 @@ const migrations: Migration[] = [
   {
     version: 2,
     up: async (db) => {
-      // Preferências do app e cotações cacheadas. Valores em JSON.
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS settings (
           key TEXT PRIMARY KEY NOT NULL,
@@ -94,8 +88,6 @@ const migrations: Migration[] = [
   {
     version: 3,
     up: async (db) => {
-      // Preço unitário corrigido manualmente pelo usuário, com data e nota.
-      // NULL significa "sem override": usa current_price ?? entry_price.
       await addColumnIfMissing(
         db,
         'list_items',

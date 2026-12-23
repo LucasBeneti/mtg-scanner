@@ -22,7 +22,7 @@ function priceItem(overrides: Partial<PriceFields> = {}): PriceFields {
   };
 }
 
-test('preço efetivo segue override → atual → entrada', () => {
+test('effective price follows override → current → entry', () => {
   assert.equal(
     getEffectiveUnitPriceUsdCents(
       priceItem({
@@ -49,7 +49,7 @@ test('preço efetivo segue override → atual → entrada', () => {
   assert.equal(getEffectiveUnitPriceUsdCents(priceItem()), null);
 });
 
-test('override de zero ainda vence os demais preços', () => {
+test('zero override still wins over the other prices', () => {
   assert.equal(
     getEffectiveUnitPriceUsdCents(
       priceItem({
@@ -62,7 +62,7 @@ test('override de zero ainda vence os demais preços', () => {
   );
 });
 
-test('origem do preço efetivo acompanha a precedência', () => {
+test('effective price source follows precedence', () => {
   assert.equal(
     getEffectiveUnitPriceSource(
       priceItem({
@@ -139,7 +139,7 @@ function detailFixture(overrides: Partial<ListDetail> = {}): ListDetail {
   };
 }
 
-test('calculateListTotals soma cópias e valor estimado', () => {
+test('calculateListTotals sums copies and estimated value', () => {
   const totals = calculateListTotals([
     listItemFixture({ id: 1, quantity: 2, currentPriceUsdCents: 500 }),
     listItemFixture({ id: 2, quantity: 1, entryPriceUsdCents: 250 }),
@@ -149,7 +149,7 @@ test('calculateListTotals soma cópias e valor estimado', () => {
   assert.equal(totals.estimatedValueUsdCents, 1250);
 });
 
-test('calculateListTotals usa o preço efetivo de cada item', () => {
+test("calculateListTotals uses each item's effective price", () => {
   const totals = calculateListTotals([
     listItemFixture({
       id: 1,
@@ -164,17 +164,17 @@ test('calculateListTotals usa o preço efetivo de cada item', () => {
   assert.equal(totals.estimatedValueUsdCents, 2400);
 });
 
-test('listDetailsEqual aceita detalhes idênticos campo a campo', () => {
+test('listDetailsEqual accepts details identical field by field', () => {
   assert.equal(listDetailsEqual(detailFixture(), detailFixture()), true);
 });
 
-test('listDetailsEqual ignora lastAccessedAt (tocada a cada abertura)', () => {
+test('listDetailsEqual ignores lastAccessedAt (touched on every opening)', () => {
   const next = detailFixture({ lastAccessedAt: 999_999 });
 
   assert.equal(listDetailsEqual(detailFixture(), next), true);
 });
 
-test('listDetailsEqual detecta mudanças de quantidade e de preços', () => {
+test('listDetailsEqual detects quantity and price changes', () => {
   const quantityChanged = detailFixture({
     items: [listItemFixture({ quantity: 2 })],
   });
@@ -188,7 +188,7 @@ test('listDetailsEqual detecta mudanças de quantidade e de preços', () => {
   assert.equal(listDetailsEqual(detailFixture(), priceChanged), false);
 });
 
-test('listDetailsEqual considera a ordem dos itens', () => {
+test('listDetailsEqual considers item order', () => {
   const first = listItemFixture({ id: 1, lastAddedAt: 2000 });
   const second = listItemFixture({ id: 2, lastAddedAt: 1000 });
 
@@ -201,7 +201,7 @@ test('listDetailsEqual considera a ordem dos itens', () => {
   );
 });
 
-test('listDetailsEqual detecta mudança no snapshot (ex.: URI de imagem)', () => {
+test('listDetailsEqual detects snapshot change (e.g., image URI)', () => {
   const imageChanged = detailFixture({
     items: [
       listItemFixture({
@@ -213,7 +213,7 @@ test('listDetailsEqual detecta mudança no snapshot (ex.: URI de imagem)', () =>
   assert.equal(listDetailsEqual(detailFixture(), imageChanged), false);
 });
 
-test('listDetailsEqual detecta item novo e item removido', () => {
+test('listDetailsEqual detects new and removed items', () => {
   const extraItem = listItemFixture({ id: 2, lastAddedAt: 500 });
 
   assert.equal(

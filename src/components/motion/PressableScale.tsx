@@ -29,11 +29,6 @@ interface PressableScaleProps extends Omit<
   children?: React.ReactNode;
 }
 
-/**
- * Pressable com feedback sutil de spring (escala + opacidade). Substituto
- * direto de `Pressable` — apenas visual; haptics ficam nos call sites
- * via `useHaptics()`.
- */
 export function PressableScale({
   style,
   wrapperStyle,
@@ -44,7 +39,6 @@ export function PressableScale({
   children,
   ...rest
 }: PressableScaleProps) {
-  // Estado (0 = solto, 1 = pressionado); escala e opacidade são derivadas.
   const pressed = useSharedValue(0);
 
   const handlePressIn = useCallback(

@@ -1,12 +1,3 @@
-/**
- * Pré-processamento de imagem para OCR, puro (sem I/O) e testável no node.
- *
- * O ML Kit já normaliza a imagem internamente, então a transformação que
- * ajuda é a que aumenta o contraste entre glifo e fundo — típico em rodapés
- * cinzas, cartas foil e fotos com reflexo. Não binarizamos: caracteres de
- * ~30px com antialiasing perdem traço fino num threshold duro.
- */
-
 export type PixelFormat =
   | 'RGBA'
   | 'BGRA'
@@ -47,7 +38,6 @@ const LAYOUTS: Record<PixelFormat, ChannelLayout> = {
   BGR: { r: 2, g: 1, b: 0, a: null, bytesPerPixel: 3 },
 };
 
-/** Luminância (Rec. 601) de cada pixel, em um buffer do tamanho da imagem. */
 export function lumaOf(image: RawImageData): Uint8Array {
   const layout = LAYOUTS[image.pixelFormat];
   const { data, width, height } = image;
@@ -66,11 +56,6 @@ export function lumaOf(image: RawImageData): Uint8Array {
   return out;
 }
 
-/**
- * Estica o histograma entre dois percentis: o que estava em `lowPct` vira 0 e
- * o que estava em `highPct` vira 255. Percentil (e não min/max) para ignorar
- * pixels isolados de ruído e brilho especular.
- */
 export function percentileStretch(
   gray: Uint8Array,
   lowPct = 0.02,
@@ -112,7 +97,6 @@ export function percentileStretch(
   const span = high - low;
 
   if (span <= 8) {
-    // Faixa dinâmica pequena demais: esticar amplificaria só ruído.
     return gray;
   }
 
@@ -127,7 +111,6 @@ export function percentileStretch(
   return out;
 }
 
-/** Realce de bordas (unsharp mask) com blur de caixa 3×3 separável. */
 export function unsharpMask(
   gray: Uint8Array,
   width: number,
@@ -177,10 +160,6 @@ function boxBlur3(gray: Uint8Array, width: number, height: number): Uint8Array {
   return out;
 }
 
-/**
- * Variância do laplaciano: quão definidas são as bordas do recorte. Queda
- * muito quando a foto tremeu; é o sinal usado para uma recaptura automática.
- */
 export function blurScore(
   gray: Uint8Array,
   width: number,
@@ -218,16 +197,9 @@ export function blurScore(
   return sumSquares / count - mean * mean;
 }
 
-/** Abaixo disso a foto provavelmente tremeu (valores observados: 5–40 borrado, 100+ nítido). */
 export const BLUR_RECOMMENDED_MIN = 40;
-/** Abaixo disso vale gastar uma recaptura automática. */
 export const BLUR_RETAKE_BELOW = 25;
 
-/**
- * Versão realçada do recorte, no **mesmo** formato de pixel da entrada, para
- * poder ser reencodada sem conversão. Grava o cinza realçado em todos os
- * canais de cor e força alpha opaco.
- */
 export function enhanceRawImage(image: RawImageData): Uint8Array {
   const layout = LAYOUTS[image.pixelFormat];
   const gray = lumaOf(image);

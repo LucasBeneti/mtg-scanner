@@ -1,31 +1,16 @@
 import PostHog from 'posthog-react-native';
 
-/**
- * Única porta de entrada para analytics no app.
- *
- * Nenhum outro arquivo deve importar `posthog-react-native` diretamente: assim
- * o catálogo de eventos fica tipado em um só lugar e o envio pode ser
- * desligado sem espalhar condicionais pelas telas.
- */
-
 const apiKey = process.env.EXPO_PUBLIC_POSTHOG_API_KEY;
 const host = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
 const isDevTrackingEnabled = process.env.EXPO_PUBLIC_POSTHOG_DEV === '1';
 
-/** Em dev, só envia se `EXPO_PUBLIC_POSTHOG_DEV=1`. Sem chave, nunca envia. */
 export const isAnalyticsEnabled =
   Boolean(apiKey) && (!__DEV__ || isDevTrackingEnabled);
 
-/**
- * Chave de projeto do PostHog (`phc_...`) é pública e write-only, feita para
- * ficar no bundle. Nunca use uma Personal API Key aqui.
- */
 export const posthog = new PostHog(apiKey ?? 'phc_analytics_disabled', {
   host,
   disabled: !isAnalyticsEnabled,
   captureAppLifecycleEvents: true,
-  // `enableSessionReplay` fica desligado de propósito: a gravação é controlada
-  // por tela (start/stop) para nunca capturar o preview da câmera.
   sessionReplayConfig: {
     maskAllTextInputs: true,
     maskAllImages: true,
@@ -57,11 +42,8 @@ export interface AnalyticsEvents {
   'scan code detected': {
     set_code: string;
     collector_number: string;
-    /** Quantos degraus da escada de OCR foram usados até aceitar. */
     rungs_used: number;
-    /** Regra do parser que aceitou a leitura. */
     parsed_by: 'strict' | 'same_line' | 'pair';
-    /** A sigla lida não existia e foi corrigida contra a lista real. */
     set_repaired: boolean;
     torch_on: boolean;
   };
@@ -79,12 +61,9 @@ export interface AnalyticsEvents {
     capture_ms: number;
     ocr_ms: number;
     total_ms: number;
-    /** Degraus de recorte efetivamente rodados. */
     rungs: number;
     parsed_by: 'strict' | 'same_line' | 'pair' | null;
-    /** Variância do laplaciano no recorte (só medida quando a leitura falha). */
     blur_score: number | null;
-    /** Houve recaptura automática por foto tremida. */
     recaptured: boolean;
   };
   'scan lookup succeeded': {
@@ -95,7 +74,6 @@ export interface AnalyticsEvents {
     collector_number: string;
     has_usd_price: boolean;
     finish_count: number;
-    /** Posição da hipótese que existiu (1 = primeira), ou null no fluxo manual. */
     candidate_rank: number | null;
     candidates_tried: number;
     set_repaired: boolean;
@@ -239,39 +217,24 @@ export interface AnalyticsEvents {
   };
 }
 
-/**
- * Envia um evento tipado. Nunca lança: analytics não pode interromper o fluxo
- * do usuário (câmera, SQLite ou navegação).
- */
 export function track<K extends keyof AnalyticsEvents>(
   event: K,
   props?: AnalyticsEvents[K],
 ): void {
   try {
     posthog.capture(event, props ? (props as AnalyticsEventProps) : undefined);
-  } catch {
-    // Falha de analytics é silenciosa por design.
-  }
+  } catch {}
 }
 
-/** Registra uma visualização de tela (`$screen`). */
 export function screen(name: string, props?: AnalyticsEventProps): void {
   try {
     void posthog.screen(name, props).catch(() => undefined);
-  } catch {
-    // Falha de analytics é silenciosa por design.
-  }
+  } catch {}
 }
 
-/** Fração de instalações que gravam session replay. */
 const REPLAY_SAMPLE_RATE = 0.2;
-/** Sorteado uma vez por launch para a amostragem ser estável na sessão. */
 const isReplaySampledIn = Math.random() < REPLAY_SAMPLE_RATE;
 
-/**
- * Inicia (ou retoma) o session replay nas telas seguras. O scanner chama
- * `stopSessionReplay` para manter a câmera fora das gravações.
- */
 export function startSessionReplayIfSampled(): void {
   if (!isAnalyticsEnabled || !isReplaySampledIn) {
     return;
@@ -279,9 +242,7 @@ export function startSessionReplayIfSampled(): void {
 
   try {
     void posthog.startSessionRecording().catch(() => undefined);
-  } catch {
-    // Replay é opcional: falhar não pode afetar o app.
-  }
+  } catch {}
 }
 
 export function stopSessionReplay(): void {
@@ -291,7 +252,5 @@ export function stopSessionReplay(): void {
 
   try {
     void posthog.stopSessionRecording().catch(() => undefined);
-  } catch {
-    // Replay é opcional: falhar não pode afetar o app.
-  }
+  } catch {}
 }

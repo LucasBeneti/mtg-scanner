@@ -8,15 +8,9 @@ import {
 } from 'react-native-reanimated';
 import { thumbSpring } from '../../theme/motion';
 
-/** Padding do container pill + gap entre opções — devem casar com os styles. */
 const CONTAINER_PADDING = 3;
 const OPTION_GAP = 2;
 
-/**
- * Thumb deslizante para segmented controls em pill (CurrencyToggle,
- * Preferences). Mede o container via `onLayout` e anima o deslocamento
- * do thumb até a opção ativa.
- */
 export function useSegmentedThumb(activeIndex: number, optionCount: number) {
   const [containerWidth, setContainerWidth] = useState(0);
   const position = useSharedValue(activeIndex);
@@ -37,20 +31,18 @@ export function useSegmentedThumb(activeIndex: number, optionCount: number) {
         optionCount
       : 0;
 
-  const thumbStyle = useAnimatedStyle(
-    () => ({
-      transform: [
-        {
-          translateX: interpolate(
-            position.get(),
-            [0, optionCount - 1],
-            [0, (slot + OPTION_GAP) * (optionCount - 1)],
-          ),
-        },
-      ],
-      opacity: slot > 0 ? 1 : 0,
-    }),
-  );
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: interpolate(
+          position.get(),
+          [0, optionCount - 1],
+          [0, (slot + OPTION_GAP) * (optionCount - 1)],
+        ),
+      },
+    ],
+    opacity: slot > 0 ? 1 : 0,
+  }));
 
   return { onLayout, thumbStyle, thumbWidth: slot };
 }

@@ -13,17 +13,6 @@ import {
   type RawImageData,
 } from './ocrPreprocess';
 
-/**
- * Camada de I/O de imagem: decodifica a foto uma vez, recorta cada variante e,
- * quando pedido, aplica realce de contraste nos pixels crus (nitro-image).
- *
- * - JPEG 0.70 (e não PNG): o PNG gasta 5–10× mais tempo de encode sem ganho
- *   nenhum para o OCR; 0.92 era só custo extra de encode, o ML Kit não se
- *   importa com o artefato.
- * - `maxWidth` no decode: nunca carregamos 12 MP na memória; 2600 px mantém os
- *   caracteres do rodapé acima do mínimo do ML Kit.
- */
-
 export const MAX_DECODE_WIDTH = 2600;
 export const CROP_QUALITY = 0.7;
 
@@ -68,11 +57,11 @@ export async function saveCrop(
 }
 
 /**
- * Realce (cinza + contraste + unsharp) a partir do **recorte já salvo**.
+ * Enhancement (grayscale + contrast + unsharp) from the **already saved crop**.
  *
- * Trabalhar sobre o recorte (≈1.000×300) em vez da foto de 12 MP evita um
- * segundo pico de memória no Android — e é o único ponto do fluxo que precisa
- * de pixels crus. Devolve `null` quando o formato de pixel não é reconhecido.
+ * Working on the crop (≈1,000×300) instead of the 12 MP photo avoids a second
+ * memory peak on Android — and it is the only point in the flow that needs raw
+ * pixels. Returns `null` when the pixel format is not recognized.
  */
 export async function saveEnhancedCrop(
   cropUri: string,
@@ -102,8 +91,8 @@ export async function saveEnhancedCrop(
 }
 
 /**
- * Nitidez do recorte (variância do laplaciano), usada para decidir a
- * recaptura automática. Recebe o arquivo do recorte, não a foto inteira.
+ * Crop sharpness (Laplacian variance), used to decide automatic recapture.
+ * Receives the crop file, not the whole photo.
  */
 export async function measureBlurFromFile(
   cropUri: string,
@@ -150,7 +139,7 @@ function isSupportedPixelFormat(format: string): format is PixelFormat {
   return (SUPPORTED_PIXEL_FORMATS as readonly string[]).includes(format);
 }
 
-/** `Images.*` usa caminho de arquivo; o ML Kit precisa de URL `file://`. */
+/** `Images.*` uses a file path; ML Kit needs a `file://` URL. */
 export function toFilePath(uri: string): string {
   return uri.startsWith('file://') ? uri.slice('file://'.length) : uri;
 }

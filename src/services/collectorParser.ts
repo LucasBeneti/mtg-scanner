@@ -8,32 +8,17 @@ export interface OcrLine {
   height: number;
 }
 
-export type ShotRejectReason =
-  | 'no_anchor'
-  | 'no_number'
-  | 'unsupported_number';
+export type ShotRejectReason = 'no_anchor' | 'no_number' | 'unsupported_number';
 
-/**
- * Regra do parser que encontrou a âncora do rodapé:
- * - `strict`: linha inteira "SET • IDIOMA" (a mais confiável);
- * - `same_line`: sigla e número na mesma linha (OCR fundiu o rodapé);
- * - `pair`: número do rodapé com a sigla na linha de baixo.
- */
 export type OcrRule = 'strict' | 'same_line' | 'pair';
 
 export interface ShotParseResult {
   info: ParsedCollectorInfo | null;
   rejectReason: ShotRejectReason | null;
-  /** Melhor candidato, com a regra que o encontrou. */
   candidate: Candidate | null;
-  /** Todos os candidatos da regra vencedora, do maior score para o menor. */
   candidates: Candidate[];
 }
 
-/**
- * Códigos de idioma impressos no rodapé logo após a sigla da edição
- * (ex.: "BLB • EN", "FDN • PT", "MH3 • JP").
- */
 const LANGUAGE_CODES = [
   'EN',
   'PT',
@@ -55,32 +40,32 @@ const LANGUAGE_CODES = [
 const LANGUAGE_PATTERN = LANGUAGE_CODES.join('|');
 
 /**
- * Linha inteira com apenas "SET • IDIOMA" (e, na cauda, a letra de raridade
- * que o OCR às vezes funde na âncora, ex.: "BLB • EN R"). Exigir a linha
- * completa é o que impede texto de regras de virar candidato: palavras soltas
- * como "EN" (preposição em espanhol/francês) não passam, e uma cauda com mais
- * de uma letra ("EN RARITY") também não.
+ * Whole line containing only "SET • LANGUAGE" (and, at the tail, the rarity
+ * letter OCR sometimes fuses into the anchor, e.g., "BLB • EN R"). Requiring
+ * the complete line is what stops rules text from becoming a candidate: lone
+ * words like "EN" (a preposition in Spanish/French) do not pass, and a tail
+ * with more than one letter ("EN RARITY") does not either.
  */
 const ANCHOR_PATTERN = new RegExp(
   `^([A-Z0-9]{2,5})\\s*(?:[•·.*\\-~»|]\\s*|\\s+)(${LANGUAGE_PATTERN})[\\s•·.*\\-~»|]*[CURMSLPT]?[\\s•·.*\\-~»|]*$`,
 );
 
-/** Layout M15–2022: "064/280 R" */
+/** M15–2022 layout: "064/280 R" */
 const FRACTION_NUMBER = /^(\d{1,4}[A-Z★]?)\s*\/\s*\d{2,4}\s*[A-Z★]?$/;
-/** Layout 2023+: "R 0064" */
+/** 2023+ layout: "R 0064" */
 const RARITY_NUMBER = /^([CURMSLPT])\s*[•·-]?\s*(\d{1,4}[A-Z★]?)$/;
-/** Variante "0064 R" (ordem invertida, alguns sets) */
+/** "0064 R" variant (reversed order, some sets) */
 const NUMBER_RARITY = /^(\d{1,4}[A-Z★]?)\s*([CURMSLPT])$/;
-/** Linha só com o número: "0064" */
+/** Number-only line: "0064" */
 const BARE_NUMBER = /^(\d{1,4}[A-Z★]?)$/;
-/** PLST usa "CLB-662"; fora do escopo por decisão de produto. */
+/** PLST uses "CLB-662"; out of scope by product decision. */
 const DASH_NUMBER = /^[A-Z0-9]{2,4}-\d+$/;
 
 function normalizeLine(text: string): string {
   return text.toUpperCase().replace(/\s+/g, ' ').trim();
 }
 
-/** Corrige confusões comuns do OCR apenas onde há dígitos por perto. */
+/** Fixes common OCR confusions only where digits are nearby. */
 function fixDigitLookalikes(text: string): string {
   return text
     .replace(/O(?=\d)/g, '0')
@@ -90,15 +75,15 @@ function fixDigitLookalikes(text: string): string {
 }
 
 /**
- * Corrige trocas comuns de OCR em sequências numéricas (ex: "O064" -> "0064")
- * e remove zeros à esquerda mantendo sufixos válidos como "125a" ou "1410★".
- * A API da Scryfall espera "64" em vez de "0064".
+ * Fixes common OCR swaps in numeric sequences (e.g., "O064" -> "0064")
+ * and strips leading zeros while keeping valid suffixes like "125a" or "1410★".
+ * The Scryfall API expects "64" instead of "0064".
  */
 export function normalizeCollectorNumber(raw: string): string {
   const cleaned = raw
     .trim()
     .replace(/\s+/g, '')
-    // Corrige 'O' maiúsculo lido no lugar de zero quando cercado ou seguido de dígitos
+    // Fixes uppercase 'O' misread as zero when surrounded by or followed by digits
     .replace(/O(?=\d)/gi, '0')
     .replace(/(?<=\d)O/gi, '0');
 
@@ -112,7 +97,7 @@ export function normalizeCollectorNumber(raw: string): string {
 }
 
 /**
- * Faz o parse de uma entrada manual como "FDN 125", "BLB • 0064", "mh3/241".
+ * Parses manual input such as "FDN 125", "BLB • 0064", "mh3/241".
  */
 export function parseManualInput(input: string): ParsedCollectorInfo | null {
   const cleaned = input
@@ -191,7 +176,7 @@ interface SetLineMatch {
   setCode: string;
 }
 
-/** Tokens que nunca são sigla de edição. */
+/** Tokens that are never a set code. */
 const IGNORED_SET_TOKENS = new Set([
   'THE',
   'AND',
@@ -214,16 +199,16 @@ function isLanguageCode(token: string): boolean {
   return (LANGUAGE_CODES as readonly string[]).includes(token);
 }
 
-/** Linha que é exatamente "SET • IDIOMA". */
+/** Line that is exactly "SET • LANGUAGE". */
 function strictSetLine(line: OcrLine): SetLineMatch | null {
   const match = normalizeLine(line.text).match(ANCHOR_PATTERN);
   return match ? { line, setCode: match[1].toLowerCase() } : null;
 }
 
 /**
- * Primeiro token 3-5 alfanumérico da linha. Só é usado quando a linha está
- * comprovadamente ao lado de um número do rodapé — cobre bullet/idioma que o
- * OCR leu errado (ex.: "BLB e EN").
+ * First 3-5 alphanumeric token on the line. Only used when the line is proven
+ * to be next to a footer number — covers a bullet/language OCR misread
+ * (e.g., "BLB e EN").
  */
 function looseSetLine(line: OcrLine): SetLineMatch | null {
   const tokens = normalizeLine(line.text)
@@ -245,9 +230,9 @@ function looseSetLine(line: OcrLine): SetLineMatch | null {
     return null;
   }
 
-  // "JOHN AVON" (nome do ilustrador) tem o mesmo formato de uma sigla; só
-  // aceitamos linha com várias palavras se houver código de idioma ou se as
-  // palavras seguintes parecerem um código de idioma (1-2 caracteres).
+  // "JOHN AVON" (the illustrator's name) has the same shape as a set code; we
+  // only accept a multi-word line if there is a language code or the following
+  // words look like a language code (1-2 characters).
   const hasLanguage = tokens.some(isLanguageCode);
   const shortTail = tokens
     .filter((token) => token !== setToken)
@@ -289,9 +274,9 @@ function nearestBelow(
 export interface Candidate {
   setCode: string;
   number: string;
-  /** Altura mínima das linhas envolvidas: quanto maior, mais perto da câmera. */
+  /** Minimum height of the lines involved: taller means closer to the camera. */
   score: number;
-  /** Regra do parser que produziu o candidato. */
+  /** Parser rule that produced the candidate. */
   rule: OcrRule;
 }
 
@@ -299,7 +284,10 @@ function byScoreDesc(a: Candidate, b: Candidate): number {
   return b.score - a.score;
 }
 
-function toInfo(candidate: Candidate, candidates: Candidate[]): ShotParseResult {
+function toInfo(
+  candidate: Candidate,
+  candidates: Candidate[],
+): ShotParseResult {
   return {
     info: {
       setCode: candidate.setCode,
@@ -316,7 +304,7 @@ function bestCandidate(candidates: Candidate[]): Candidate {
   return [...candidates].sort(byScoreDesc)[0];
 }
 
-/** (1) Linha "SET • IDIOMA" com o número logo acima. */
+/** (1) "SET • LANGUAGE" line with the number right above it. */
 function collectStrictCandidates(lines: OcrLine[]): Candidate[] {
   const candidates: Candidate[] = [];
 
@@ -345,22 +333,22 @@ function collectStrictCandidates(lines: OcrLine[]): Candidate[] {
   return candidates;
 }
 
-/** (2) Sigla e número na mesma linha (OCR fundiu o rodapé). */
+/** (2) Set code and number on the same line (OCR merged the footer). */
 function collectSameLineCandidates(lines: OcrLine[]): Candidate[] {
   const candidates: Candidate[] = [];
 
   for (const line of lines) {
     const text = normalizeLine(line.text);
 
-    // PLST ("CLB-662") também tem número + sigla na mesma linha, mas está
-    // fora do escopo: deixa o motivo de rejeição ser reportado corretamente.
+    // PLST ("CLB-662") also has number + set code on the same line, but it is
+    // out of scope: let the reject reason be reported correctly.
     if (DASH_NUMBER.test(text)) {
       continue;
     }
 
     const tokens = text.split(/[^A-Z0-9★]+/).filter(Boolean);
 
-    // Linhas longas são texto de regras, não rodapé.
+    // Long lines are rules text, not a footer.
     if (tokens.length === 0 || tokens.length > 5) {
       continue;
     }
@@ -395,7 +383,7 @@ function collectSameLineCandidates(lines: OcrLine[]): Candidate[] {
   return candidates;
 }
 
-/** (3) Número do rodapé com a sigla na linha de baixo. */
+/** (3) Footer number with the set code on the line below. */
 function collectPairCandidates(lines: OcrLine[]): Candidate[] {
   const candidates: Candidate[] = [];
 
@@ -425,9 +413,7 @@ function collectPairCandidates(lines: OcrLine[]): Candidate[] {
 }
 
 function sawDashedNumber(lines: OcrLine[]): boolean {
-  return lines.some((line) =>
-    DASH_NUMBER.test(normalizeLine(line.text)),
-  );
+  return lines.some((line) => DASH_NUMBER.test(normalizeLine(line.text)));
 }
 
 function sawSetLine(lines: OcrLine[]): boolean {
@@ -435,10 +421,10 @@ function sawSetLine(lines: OcrLine[]): boolean {
 }
 
 /**
- * Extrai `{ setCode, collectorNumber }` das linhas do OCR de um recorte do
- * rodapé. Tenta, nesta ordem: âncora "SET • IDIOMA" + número acima; sigla e
- * número na mesma linha; número com a sigla na linha de baixo. Sem busca por
- * número em qualquer lugar da imagem e sem "primeiro token de 3-4 letras".
+ * Extracts `{ setCode, collectorNumber }` from the OCR lines of a footer crop.
+ * Tries, in order: "SET • LANGUAGE" anchor + number above; set code and
+ * number on the same line; number with the set code on the line below. No
+ * searching for a number anywhere in the image and no "first 3-4 letter token".
  */
 export function parseCollectorShot(lines: OcrLine[]): ShotParseResult {
   const strict = collectStrictCandidates(lines);

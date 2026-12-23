@@ -37,7 +37,6 @@ export const ListItemRow = React.memo(function ListItemRow({
   const { format, formatLineTotal } = useMoney();
   const t = useAppT();
   const styles = useStyles();
-  // Fonte de imagem estável: evita recriar o objeto `source` a cada render.
   const imageSource = useMemo(
     () => getCardImageSourceFromUri(item.snapshot.imageUriNormal),
     [item.snapshot.imageUriNormal],
@@ -56,7 +55,6 @@ export const ListItemRow = React.memo(function ListItemRow({
   const showNoCurrent =
     !hasOverride && currentPrice == null && entryPrice != null;
 
-  // Pulso sutil (1 → 1.15 → 1) quando a quantidade muda; pula a montagem.
   const quantityScale = useSharedValue(1);
   const isFirstQuantityRender = useRef(true);
   useEffect(() => {
@@ -180,7 +178,9 @@ export const ListItemRow = React.memo(function ListItemRow({
               <Text style={styles.stepperButtonText}>−</Text>
             </PressableScale>
 
-            <Animated.Text style={[styles.quantityValue, quantityAnimatedStyle]}>
+            <Animated.Text
+              style={[styles.quantityValue, quantityAnimatedStyle]}
+            >
               {item.quantity}
             </Animated.Text>
 

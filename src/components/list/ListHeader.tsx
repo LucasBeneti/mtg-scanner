@@ -30,7 +30,6 @@ interface ListHeaderProps {
   onAddCards: () => void;
 }
 
-/** Linha "3 atualizados • 1 sem cotação" do resumo de refresh. */
 function formatPriceRefreshResult(
   result: PriceRefreshResult,
   t: Translate,
@@ -60,7 +59,6 @@ function formatPriceRefreshResult(
   return parts.length > 0 ? parts.join(' • ') : t('lists.summaryNone');
 }
 
-/** Traduz o estado relativo ("Atualizado há 3h", "há 3h" para a cotação). */
 function formatRelativeUpdate(
   update: ReturnType<typeof getRelativeUpdate>,
   t: Translate,
@@ -86,10 +84,6 @@ function formatRelativeUpdate(
   }
 }
 
-/**
- * Fluxo de "Atualizar preços" completo, vivendo no header: os ticks de
- * progresso (um por lote do Scryfall) re-renderizam só este componente.
- */
 function usePriceRefresh(detail: ListDetail, reload: () => Promise<void>) {
   const t = useAppT();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -134,7 +128,7 @@ function usePriceRefresh(detail: ListDetail, reload: () => Promise<void>) {
 
       await reload();
     } catch (refreshFailure) {
-      console.warn('[lists] falha ao atualizar preços', refreshFailure);
+      console.warn('[lists] failed to refresh prices', refreshFailure);
       track('prices refresh failed', {
         list_id: detail.id,
         item_count: detail.items.length,
@@ -147,7 +141,13 @@ function usePriceRefresh(detail: ListDetail, reload: () => Promise<void>) {
     }
   }, [detail, isRefreshing, reload, t]);
 
-  return { isRefreshing, refreshProgress, refreshResult, refreshError, handleRefresh };
+  return {
+    isRefreshing,
+    refreshProgress,
+    refreshResult,
+    refreshError,
+    handleRefresh,
+  };
 }
 
 export const ListHeader = React.memo(function ListHeader({

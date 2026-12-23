@@ -39,7 +39,7 @@ function readLocale(name: string): Map<string, { placeholders: Set<string> }> {
   return flatten(JSON.parse(raw));
 }
 
-test('pt-BR tem exatamente as mesmas chaves de en-US', () => {
+test('pt-BR has exactly the same keys as en-US', () => {
   const en = readLocale('en-US.json');
   const pt = readLocale('pt-BR.json');
 
@@ -53,7 +53,7 @@ test('pt-BR tem exatamente as mesmas chaves de en-US', () => {
   );
 });
 
-test('placeholders de interpolação batem entre os idiomas', () => {
+test('interpolation placeholders match across languages', () => {
   const en = readLocale('en-US.json');
   const pt = readLocale('pt-BR.json');
 
@@ -69,7 +69,7 @@ test('placeholders de interpolação batem entre os idiomas', () => {
   }
 });
 
-test('conteúdo longo do Sobre tem a mesma estrutura nos dois idiomas', () => {
+test('long-form About content has the same structure in both languages', () => {
   const en = JSON.stringify(aboutEnUS, (_key, value) =>
     typeof value === 'string' ? (value ? 'text' : '') : value,
   );

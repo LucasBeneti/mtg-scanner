@@ -60,7 +60,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
       const result = await loadSummaries();
       applySummaries(result);
     } catch (loadError) {
-      console.warn('[lists] falha ao carregar listas', loadError);
+      console.warn('[lists] failed to load lists', loadError);
       setErrorKey('errors.loadLists');
     } finally {
       setIsLoading(false);
@@ -80,7 +80,7 @@ export function useListSummaries(limit?: number): UseListSummariesResult {
             setErrorKey(null);
           }
         } catch (loadError) {
-          console.warn('[lists] falha ao carregar listas', loadError);
+          console.warn('[lists] failed to load lists', loadError);
 
           if (active) {
             setErrorKey('errors.loadLists');

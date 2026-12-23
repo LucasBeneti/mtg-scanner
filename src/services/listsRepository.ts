@@ -29,14 +29,14 @@ export {
 
 export class ListNotFoundError extends Error {
   constructor(listId: number) {
-    super(`Lista ${listId} não encontrada.`);
+    super(`List ${listId} not found.`);
     this.name = 'ListNotFoundError';
   }
 }
 
 export class ListItemNotFoundError extends Error {
   constructor(itemId: number) {
-    super(`Item ${itemId} não encontrado na lista.`);
+    super(`Item ${itemId} not found in list.`);
     this.name = 'ListItemNotFoundError';
   }
 }
@@ -144,10 +144,9 @@ function parseCardSnapshot(raw: string): CardListSnapshot {
   try {
     return JSON.parse(raw) as CardListSnapshot;
   } catch {
-    // Um snapshot corrompido não deve impedir a lista inteira de abrir.
     return {
       id: '',
-      name: 'Carta sem dados',
+      name: 'Card without data',
       setCode: '',
       setName: '',
       collectorNumber: '',
@@ -451,7 +450,6 @@ export async function incrementItemQuantity(itemId: number): Promise<number> {
   return nextQuantity;
 }
 
-/** Diminui a quantidade (no-op abaixo de 1) e devolve o valor resultante. */
 export async function decrementItemQuantity(itemId: number): Promise<number> {
   const db = await getDatabase();
 

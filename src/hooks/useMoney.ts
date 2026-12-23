@@ -10,9 +10,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 
 interface UseMoneyResult {
   currency: Currency;
-  /** Formata centavos de USD na moeda ativa, no padrão do locale. */
   format: (usdCents: number | null) => string;
-  /** Total da linha: multiplica o BRL já arredondado para a conta fechar. */
   formatLineTotal: (unitUsdCents: number | null, quantity: number) => string;
 }
 

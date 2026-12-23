@@ -1,9 +1,6 @@
 export interface ParsedCollectorInfo {
-  /** Código da edição em minúsculo para a API da Scryfall (ex: "blb", "fdn", "mh3") */
   setCode: string;
-  /** Número do colecionador normalizado sem zeros à esquerda (ex: "64", "125a", "125★") */
   collectorNumber: string;
-  /** Representação legível extraída do OCR (ex: "BLB • 0064") */
   rawMatch: string;
 }
 

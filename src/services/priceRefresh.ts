@@ -89,7 +89,6 @@ export async function refreshListPrices(
     } else if (notFoundIds.has(item.cardId)) {
       notFoundCount += 1;
     } else {
-      // A Scryfall não devolveu o id nem em data nem em not_found.
       failedCount += 1;
     }
   }

@@ -1,18 +1,5 @@
-/**
- * Validação e correção da sigla da edição lida pelo OCR.
- *
- * O parser aceita qualquer token de 3–5 caracteres como sigla; aqui a sigla é
- * comparada com a lista real de edições da Scryfall. Isso separa "o OCR leu
- * lixo" de "o OCR leu uma edição real e só o número está errado" — e permite
- * corrigir uma letra trocada (BL8 → blb) sem arriscar outra carta.
- *
- * Regra de ouro: só corrigimos quando existe **uma única** edição possível.
- * Duas candidatas = nenhuma correção.
- */
-
 export interface SetCodeRepair {
   code: string;
-  /** `true` quando a leitura já era exatamente uma edição conhecida. */
   exact: boolean;
 }
 
@@ -21,10 +8,6 @@ export interface SetCodeIndex {
   repair(raw: string): SetCodeRepair | null;
 }
 
-/**
- * Trocas que o OCR comete com a fonte do rodapé. Só pares visualmente
- * parecidos — cada substituição é testada contra a lista real de edições.
- */
 const LOOKALIKES: Record<string, readonly string[]> = {
   '0': ['o'],
   o: ['0'],
@@ -86,7 +69,6 @@ export function createSetCodeIndex(codes: readonly string[]): SetCodeIndex {
   return { isKnown, repair };
 }
 
-/** Minúsculo, sem separadores, apenas 2–5 caracteres alfanuméricos. */
 export function normalizeSetCode(raw: string): string | null {
   const code = raw
     .toLowerCase()
@@ -109,7 +91,6 @@ function findLookalikeMatches(code: string, known: Set<string>): string[] {
   return [...matches];
 }
 
-/** Variantes com até duas substituições confundíveis (limite para custo baixo). */
 function lookalikeVariants(code: string): string[] {
   const variants = new Set<string>();
   const characters = [...code];
@@ -151,7 +132,6 @@ function lookalikeVariants(code: string): string[] {
   return [...variants];
 }
 
-/** Distância de edição ≤ 1 (substituição, inserção ou remoção). */
 export function withinOneEdit(a: string, b: string): boolean {
   if (a === b) {
     return true;

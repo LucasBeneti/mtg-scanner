@@ -1,12 +1,5 @@
 import type { ListDetail } from '../types/list';
 
-/**
- * Cache em memória do último `ListDetail` visto por lista. Reabrir uma
- * lista já visitada na sessão pinta no primeiro frame (o efeito de foco
- * continua recarregando do SQLite e aplicando só o que mudou).
- *
- * Volátil por design: morre com o app, e o banco é a fonte da verdade.
- */
 const CAP = 24;
 
 const cache = new Map<number, ListDetail>();

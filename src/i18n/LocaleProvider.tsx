@@ -18,9 +18,7 @@ import {
 } from './index';
 
 interface LocaleContextValue {
-  /** Idioma efetivo em uso (override explícito ou o do aparelho). */
   locale: AppLocale;
-  /** Override explícito; null = seguir o Sistema. */
   override: AppLocale | null;
   setOverride: (next: AppLocale | null) => void;
 }
@@ -36,8 +34,6 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const locale = override ?? deviceLocale;
 
-  // Usa a instância diretamente (não o hook): o provider precisa funcionar
-  // mesmo antes de qualquer componente consumir useTranslation.
   useEffect(() => {
     if (i18n.language !== locale) {
       void i18n.changeLanguage(locale).catch(() => undefined);
@@ -55,8 +51,6 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     Storage.setItem(LOCALE_STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
-  // Sem override explícito, o app segue o aparelho: o Android permite mudar o
-  // idioma por app sem reiniciar, então re-resolve ao voltar ao foreground.
   useEffect(() => {
     if (override != null) {
       return;
