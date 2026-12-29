@@ -45,8 +45,6 @@ interface FxStatus {
   refresh: () => Promise<void>;
 }
 
-export interface FxRateContextValue extends FxData, FxStatus {}
-
 const FxDataContext = createContext<FxData | null>(null);
 const FxStatusContext = createContext<FxStatus | null>(null);
 
@@ -200,7 +198,7 @@ export function useFxData(): FxData {
   const context = useContext(FxDataContext);
 
   if (!context) {
-    throw new Error('useFxData deve ser usado dentro de <FxRateProvider>');
+    throw new Error('useFxData must be used inside <FxRateProvider>');
   }
 
   return context;
@@ -210,15 +208,8 @@ export function useFxStatus(): FxStatus {
   const context = useContext(FxStatusContext);
 
   if (!context) {
-    throw new Error('useFxStatus deve ser usado dentro de <FxRateProvider>');
+    throw new Error('useFxStatus must be used inside <FxRateProvider>');
   }
 
   return context;
-}
-
-export function useFxRate(): FxRateContextValue {
-  const data = useFxData();
-  const status = useFxStatus();
-
-  return { ...data, ...status };
 }

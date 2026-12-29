@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { describeError } from '../../i18n/describeError';
 import { useLocale } from '../../i18n/LocaleProvider';
-import { useFxRate } from '../../hooks/useFxRate';
+import { useFxData } from '../../hooks/useFxRate';
 import { makeStyles } from '../../theme/makeStyles';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fonts, radius } from '../../theme/tokens';
@@ -42,7 +42,7 @@ export function PriceOverrideModal({
 }: PriceOverrideModalProps) {
   const t = useAppT();
   const { locale } = useLocale();
-  const fx = useFxRate();
+  const fx = useFxData();
   const { format, formatLineTotal } = useMoney();
   const { colors } = useTheme();
   const styles = useStyles();

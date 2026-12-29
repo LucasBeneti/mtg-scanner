@@ -83,3 +83,15 @@ _Avoid_: last edit
 **Copy**:
 An individual physical instance of a card. Not modeled in the MVP; `quantity` is just a count on the List item.
 _Avoid_: unit
+
+**FX rate**:
+The USD-to-BRL exchange quote used for BRL prices, with the source that provided it, its market date, and when it was last fetched.
+_Avoid_: exchange rate, conversion rate
+
+**Display currency**:
+The currency chosen by the user for showing prices, either USD or BRL. Stored prices remain in USD cents.
+_Avoid_: active currency, price currency
+
+**Stale rate**:
+A cached FX rate older than the 24-hour freshness window, shown with a stale indicator. It is distinct from a failed refresh, where the latest attempt to load a quote failed.
+_Avoid_: expired quote, old rate

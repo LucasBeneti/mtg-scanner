@@ -9,8 +9,8 @@ import {
 } from './fxPreferencesCodec';
 import { getSetting } from './settingsRepository';
 
-export const FX_CURRENCY_KEY = 'fx:display-currency';
-export const FX_RATE_KEY = 'fx:usd-brl';
+const FX_CURRENCY_KEY = 'fx:display-currency';
+const FX_RATE_KEY = 'fx:usd-brl';
 const FX_LEGACY_MIGRATION_KEY = 'fx:legacy-migration-v1';
 
 export interface FxPreferencesSnapshot {
@@ -53,14 +53,6 @@ export function readFxPreferencesSnapshot(): FxPreferencesSnapshot {
     legacyMigrated:
       readStorageValue(FX_LEGACY_MIGRATION_KEY, 'migration state') === '1',
   };
-}
-
-export function readStoredCurrency(): Currency {
-  return (
-    parseDisplayCurrency(
-      readStorageValue(FX_CURRENCY_KEY, 'stored currency'),
-    ) ?? 'USD'
-  );
 }
 
 export function readCachedRate(): FxRate | null {

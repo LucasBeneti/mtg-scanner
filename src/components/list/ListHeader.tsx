@@ -6,7 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { CurrencyToggle } from '../CurrencyToggle';
 import { PressableScale } from '../motion/PressableScale';
 import { useMoney } from '../../hooks/useMoney';
-import { useFxRate } from '../../hooks/useFxRate';
+import { useFxData, useFxStatus } from '../../hooks/useFxRate';
 import { track } from '../../services/analytics';
 import {
   refreshListPrices,
@@ -161,7 +161,15 @@ export const ListHeader = React.memo(function ListHeader({
 }: ListHeaderProps) {
   const t = useAppT();
   const { locale } = useLocale();
-  const fx = useFxRate();
+  const { rate, currency, setCurrency } = useFxData();
+  const {
+    isAvailable,
+    isLoading: isRateLoading,
+    isRefreshing: isRateRefreshing,
+    isStale,
+    error: rateError,
+    refresh: refreshRate,
+  } = useFxStatus();
   const { format } = useMoney();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -175,24 +183,22 @@ export const ListHeader = React.memo(function ListHeader({
 
   const countLabel = t('lists.cardCount', { count: detail.cardCount });
 
-  const rateReference = fx.rate
-    ? formatRateDate(fx.rate.rateDate, locale)
-    : null;
-  const rateMeta = fx.rate
-    ? `R$ ${formatRateMicros(fx.rate.rateMicros, locale)} · ${t(
+  const rateReference = rate ? formatRateDate(rate.rateDate, locale) : null;
+  const rateMeta = rate
+    ? `R$ ${formatRateMicros(rate.rateMicros, locale)} · ${t(
         'lists.rateRef',
         {
           value: rateReference
             ? rateReference
             : formatRelativeUpdate(
-                getRelativeUpdate(fx.rate.fetchedAt),
+                getRelativeUpdate(rate.fetchedAt),
                 t,
                 true,
               ),
         },
-      )}${fx.isStale ? ` ${t('lists.rateStale')}` : ''}`
+      )}${isStale ? ` ${t('lists.rateStale')}` : ''}`
     : null;
-  const canToggleCurrency = fx.isAvailable || fx.error == null;
+  const canToggleCurrency = isAvailable || rateError == null;
 
   return (
     <View>
@@ -212,15 +218,15 @@ export const ListHeader = React.memo(function ListHeader({
         <View style={styles.summaryTopRow}>
           <Text style={styles.summaryLabel}>{t('lists.estimatedValue')}</Text>
           <CurrencyToggle
-            value={fx.currency}
-            onChange={fx.setCurrency}
+            value={currency}
+            onChange={setCurrency}
             disabled={!canToggleCurrency}
-            isLoading={fx.isLoading}
+            isLoading={isRateLoading}
           />
         </View>
 
         <Animated.View
-          key={fx.currency}
+          key={currency}
           entering={FadeIn.duration(durations.fast)}
           style={styles.summaryValueWrapper}
         >
@@ -237,19 +243,19 @@ export const ListHeader = React.memo(function ListHeader({
           {t('lists.inList', { count: detail.cardCount })}
         </Text>
 
-        {fx.currency === 'BRL' && rateMeta ? (
+        {currency === 'BRL' && rateMeta ? (
           <>
             <View style={styles.rateRow}>
               <Text style={styles.rateMeta}>{rateMeta}</Text>
               <Pressable
                 style={styles.rateRefreshButton}
-                onPress={() => void fx.refresh()}
-                disabled={fx.isRefreshing}
+                onPress={() => void refreshRate()}
+                disabled={isRateRefreshing}
                 accessibilityRole='button'
                 accessibilityLabel={t('a11y.refreshRate')}
                 hitSlop={6}
               >
-                {fx.isRefreshing ? (
+                {isRateRefreshing ? (
                   <ActivityIndicator size='small' color={colors.jade} />
                 ) : (
                   <Text style={styles.rateRefreshText}>
@@ -264,11 +270,11 @@ export const ListHeader = React.memo(function ListHeader({
           </>
         ) : null}
 
-        {!fx.isAvailable && fx.error ? (
+        {!isAvailable && rateError ? (
           <View style={styles.rateErrorRow}>
-            <Text style={styles.rateErrorText}>{fx.error}</Text>
+            <Text style={styles.rateErrorText}>{rateError}</Text>
             <Pressable
-              onPress={() => fx.setCurrency('BRL')}
+              onPress={() => setCurrency('BRL')}
               accessibilityRole='button'
               accessibilityLabel={t('a11y.retryRate')}
               hitSlop={6}

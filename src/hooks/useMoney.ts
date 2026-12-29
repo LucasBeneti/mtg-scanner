@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import {
   convertUsdCentsToBrlCents,
   formatBrlCents,
@@ -18,37 +17,35 @@ export function useMoney(): UseMoneyResult {
   const { currency, rate } = useFxData();
   const { locale } = useLocale();
 
-  return useMemo(() => {
-    const toBrl = (usdCents: number): number | null =>
-      rate ? convertUsdCentsToBrlCents(usdCents, rate.rateMicros) : null;
+  const toBrl = (usdCents: number): number | null =>
+    rate ? convertUsdCentsToBrlCents(usdCents, rate.rateMicros) : null;
 
-    const format = (usdCents: number | null): string => {
-      if (usdCents == null) return '—';
+  const format = (usdCents: number | null): string => {
+    if (usdCents == null) return '—';
 
-      if (currency === 'BRL') {
-        const brlCents = toBrl(usdCents);
-        if (brlCents != null) return formatBrlCents(brlCents, locale);
+    if (currency === 'BRL') {
+      const brlCents = toBrl(usdCents);
+      if (brlCents != null) return formatBrlCents(brlCents, locale);
+    }
+
+    return formatUsdCents(usdCents, locale);
+  };
+
+  const formatLineTotal = (
+    unitUsdCents: number | null,
+    quantity: number,
+  ): string => {
+    if (unitUsdCents == null) return '—';
+
+    if (currency === 'BRL') {
+      const unitBrlCents = toBrl(unitUsdCents);
+      if (unitBrlCents != null) {
+        return formatBrlCents(unitBrlCents * quantity, locale);
       }
+    }
 
-      return formatUsdCents(usdCents, locale);
-    };
+    return formatUsdCents(unitUsdCents * quantity, locale);
+  };
 
-    const formatLineTotal = (
-      unitUsdCents: number | null,
-      quantity: number,
-    ): string => {
-      if (unitUsdCents == null) return '—';
-
-      if (currency === 'BRL') {
-        const unitBrlCents = toBrl(unitUsdCents);
-        if (unitBrlCents != null) {
-          return formatBrlCents(unitBrlCents * quantity, locale);
-        }
-      }
-
-      return formatUsdCents(unitUsdCents * quantity, locale);
-    };
-
-    return { currency, format, formatLineTotal };
-  }, [currency, rate, locale]);
+  return { currency, format, formatLineTotal };
 }
